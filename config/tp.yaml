@@ -18,7 +18,6 @@
     teamDataTx_topic_name: "/TeamData"
     teamDataRx_topic_name: "/Team2Data"
 
-    robot_id: 1
     pass_kick_distance: 1.5 # 실측 필요
     pass_receive_timeout: 3.0
     opponent_goal_x: 4.5

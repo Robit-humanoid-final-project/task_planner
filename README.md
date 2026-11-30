@@ -29,7 +29,7 @@ ros2 launch gamecontroller gamecontroller.launch.py
 
 ## 로봇별 설정
 
-다른 하나의 로봇에서 tp.yaml의 robot_id를 2로 변경
+다른 하나의 로봇에서 tp.yaml의 robot_id를 2로 변경(id 변경 후 .gitignore -> robot_id.yaml 추가)
 
 robot 1
 
