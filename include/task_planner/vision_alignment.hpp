@@ -56,13 +56,13 @@ class VisionAlignment
     double tol_yaw_{0.06}; // rad
 
     // Proportional
-    double kp_x_{0.8};
-    double kp_y_{0.8};
-    double kp_yaw_{1.0};
+    double kp_x_{1.5};
+    double kp_y_{1.5};
+    double kp_yaw_{1.5};
 
-    double max_vx_{2.0};
-    double max_vy_{1.0};
-    double max_vyaw_{1.0};
+    double max_vx_{5.0};
+    double max_vy_{10.0};
+    double max_vyaw_{5.0};
 };
 
 } // namespace task_planner
