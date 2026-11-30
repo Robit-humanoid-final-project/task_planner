@@ -147,13 +147,13 @@ void TaskPlanner::publish_nav_command(const NavCmdOut &nav)
     msg.avoid_ball = nav.avoid_ball;
     NavCommand_pub->publish(msg);
 }
-void TaskPlanner::publish_walk(double vx, double vy, double vyaw)
+void TaskPlanner::publish_walk(double vx, double vy, double vyaw, double flag)
 {
     M2Ik msg;
     msg.x_length = vx;
     msg.y_length = vy;
     msg.yaw = vyaw;
-    msg.flag = 1;
+    msg.flag = flag;
     Master2Ik_pub->publish(msg);
 }
 void TaskPlanner::publish_kick(const KickFoot &foot)
@@ -272,7 +272,11 @@ void TaskPlanner::control_loop()
     }
     if (out.send_walk) // 직접 전달 시
     {
-        publish_walk(out.vx, out.vy, out.vyaw);
+        publish_walk(out.vx, out.vy, out.vyaw, out.flag);
+    }
+    else if (out.send_nav && !out.nav.enable)
+    {
+        publish_walk(0.0, 0.0, 0.0, out.flag);
     }
     if (out.send_vision_cmd)
     {

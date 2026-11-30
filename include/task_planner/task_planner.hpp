@@ -48,7 +48,7 @@ class TaskPlanner : public rclcpp::Node
 
     rclcpp::Publisher<M2Ik>::SharedPtr Master2Ik_pub;
     std::string master2ik_topic_name;
-    void publish_walk(double vx, double vy, double vyaw);
+    void publish_walk(double vx, double vy, double vyaw, double flag);
 
     rclcpp::Publisher<navComm>::SharedPtr NavCommand_pub;
     std::string navCommand_topic_name;

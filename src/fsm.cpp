@@ -12,12 +12,12 @@ TaskFsm::TaskFsm(const FsmParams &params) : params_(params)
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
         !std::isfinite(params_.pass_receive_timeout) || params_.pass_receive_timeout < 0.0 ||
         !std::isfinite(params_.opponent_goal_x) || !std::isfinite(params_.opponent_goal_y) ||
-        !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) ||
-        params_.field_length <= 0.0 || params_.field_width <= 0.0 ||
-        !std::isfinite(params_.pass_obstacle_clearance) || params_.pass_obstacle_clearance < 0.0 ||
-        !std::isfinite(params_.pass_receiver_max_distance) || params_.pass_receiver_max_distance < 0.0 ||
-        !std::isfinite(params_.pass_kicker_switch_hysteresis) || params_.pass_kicker_switch_hysteresis < 0.0 ||
-        !std::isfinite(params_.pass_approach_standoff) || params_.pass_approach_standoff < 0.0)
+        !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) || params_.field_length <= 0.0 ||
+        params_.field_width <= 0.0 || !std::isfinite(params_.pass_obstacle_clearance) ||
+        params_.pass_obstacle_clearance < 0.0 || !std::isfinite(params_.pass_receiver_max_distance) ||
+        params_.pass_receiver_max_distance < 0.0 || !std::isfinite(params_.pass_kicker_switch_hysteresis) ||
+        params_.pass_kicker_switch_hysteresis < 0.0 || !std::isfinite(params_.pass_approach_standoff) ||
+        params_.pass_approach_standoff < 0.0)
     {
         throw std::invalid_argument("invalid pass-planning parameters");
     }
@@ -176,9 +176,8 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         break;
 
     case PlaySubState::APPROACH: {
-        const float target_theta =
-            static_cast<float>(std::atan2(params_.opponent_goal_y - in.ball_global_y,
-                                          params_.opponent_goal_x - in.ball_global_x));
+        const float target_theta = static_cast<float>(
+            std::atan2(params_.opponent_goal_y - in.ball_global_y, params_.opponent_goal_x - in.ball_global_x));
         out.send_nav = true;
         out.nav = {true,
                    in.ball_global_x,
@@ -289,26 +288,26 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                                        : (valid_ball ? in.ball_global_y : in.teammate_ball_global_y);
         kick_decision.kick_origin_x = pass_ball_x;
         kick_decision.kick_origin_y = pass_ball_y;
-        kick_decision.receive_x =
-            pass_ball_x + params_.pass_kick_distance * std::cos(in.teammate_global_theta);
-        kick_decision.receive_y =
-            pass_ball_y + params_.pass_kick_distance * std::sin(in.teammate_global_theta);
+        kick_decision.receive_x = pass_ball_x + params_.pass_kick_distance * std::cos(in.teammate_global_theta);
+        kick_decision.receive_y = pass_ball_y + params_.pass_kick_distance * std::sin(in.teammate_global_theta);
         kick_decision.receive_target_valid = true;
     }
 
     const auto set_approach_command = [&]() {
-        const double goal_heading =
-            std::atan2(params_.opponent_goal_y - kick_decision.kick_origin_y,
-                       params_.opponent_goal_x - kick_decision.kick_origin_x);
+        const double goal_heading = std::atan2(params_.opponent_goal_y - kick_decision.kick_origin_y,
+                                               params_.opponent_goal_x - kick_decision.kick_origin_x);
         const double target_theta =
             pass_count_ == 0 && kick_decision.receive_target_valid ? kick_decision.pass_heading : goal_heading;
-        const double approach_x =
-            kick_decision.kick_origin_x - params_.pass_approach_standoff * std::cos(target_theta);
-        const double approach_y =
-            kick_decision.kick_origin_y - params_.pass_approach_standoff * std::sin(target_theta);
+        const double approach_x = kick_decision.kick_origin_x - params_.pass_approach_standoff * std::cos(target_theta);
+        const double approach_y = kick_decision.kick_origin_y - params_.pass_approach_standoff * std::sin(target_theta);
         out.send_nav = true;
-        out.nav = {true, static_cast<float>(approach_x), static_cast<float>(approach_y),
-                   static_cast<float>(target_theta), 0.20f, 0.25f, /*forbid_right_half=*/false,
+        out.nav = {true,
+                   static_cast<float>(approach_x),
+                   static_cast<float>(approach_y),
+                   static_cast<float>(target_theta),
+                   0.20f,
+                   0.25f,
+                   /*forbid_right_half=*/false,
                    /*avoid_ball=*/false};
     };
 
@@ -327,8 +326,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     const bool teammate_pass_active = in.teammate_data_fresh && in.teammate_pass_count > 0;
     const bool pass_in_progress =
         play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::PASS_WAIT ||
-        play_sub_state_ == PlaySubState::SHOOT_KICK || pass_count_ > 0 || teammate_pass_active ||
-        teammate_is_passing;
+        play_sub_state_ == PlaySubState::SHOOT_KICK || pass_count_ > 0 || teammate_pass_active || teammate_is_passing;
     if (!kick_decision.ball_available && !pass_in_progress)
     {
         receive_wait_started_at_ = -1.0;
@@ -394,23 +392,20 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     const bool in_kick_motion =
         play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::SHOOT_KICK;
     if (kick_decision.ball_available && !in_kick_motion && play_sub_state_ != PlaySubState::RECEIVE &&
-        !kick_decision.is_kicker &&
-        !receive_timed_out_ && pass_count_ == 0 &&
+        !kick_decision.is_kicker && !receive_timed_out_ && pass_count_ == 0 &&
         (!in.teammate_data_fresh || in.teammate_pass_count == 0))
     {
         change_play_sub_state(PlaySubState::RECEIVE, in, out);
     }
     else if (kick_decision.ball_available && !in_kick_motion && play_sub_state_ != PlaySubState::RECEIVE &&
-             !kick_decision.is_kicker &&
-             !receive_timed_out_)
+             !kick_decision.is_kicker && !receive_timed_out_)
     {
         change_play_sub_state(PlaySubState::SUPPORT, in, out);
         return;
     }
     else if (play_sub_state_ == PlaySubState::RECEIVE && kick_decision.is_kicker &&
-             (!in.teammate_data_fresh ||
-              (in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_KICK) &&
-               in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_WAIT))))
+             (!in.teammate_data_fresh || (in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_KICK) &&
+                                          in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_WAIT))))
     {
         receive_wait_started_at_ = -1.0;
         change_play_sub_state(PlaySubState::SEARCH, in, out);
@@ -444,6 +439,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         out.vx = 0.0;
         out.vy = 0.0;
         out.vyaw = 0.25;
+        out.flag = 1.0;
         break;
 
     case PlaySubState::APPROACH: {
@@ -498,11 +494,9 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             out.vyaw = 0.0;
             return;
         }
-        const double target_heading =
-            pass_count_ == 0
-                ? kick_decision.pass_heading
-                : std::atan2(params_.opponent_goal_y - in.ball_global_y,
-                             params_.opponent_goal_x - in.ball_global_x);
+        const double target_heading = pass_count_ == 0 ? kick_decision.pass_heading
+                                                       : std::atan2(params_.opponent_goal_y - in.ball_global_y,
+                                                                    params_.opponent_goal_x - in.ball_global_x);
         align_in.yaw_err = std::remainder(target_heading - in.robot_global_theta, 2.0 * std::acos(-1.0));
 
         const AlignOutput align_out = vision_aligner_.compute(align_in);
@@ -535,6 +529,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             out.vx = align_out.vx;
             out.vy = align_out.vy;
             out.vyaw = align_out.vyaw;
+            out.flag = 1.0;
         }
         break;
     }

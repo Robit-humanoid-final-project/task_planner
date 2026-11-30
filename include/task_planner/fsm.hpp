@@ -106,6 +106,7 @@ struct FsmOutput
     double vx = 0.0;
     double vy = 0.0;
     double vyaw = 0.0;
+    double flag = 0.0;
 
     bool send_kick = false;
     bool is_shoot = false;
