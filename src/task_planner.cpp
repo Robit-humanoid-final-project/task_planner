@@ -37,8 +37,7 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.field_width = declare_parameter<double>("field_width", 6.0);
     fsm_params.pass_obstacle_clearance = declare_parameter<double>("pass_obstacle_clearance", 0.25);
     fsm_params.pass_receiver_max_distance = declare_parameter<double>("pass_receiver_max_distance", 3.0);
-    fsm_params.pass_kicker_switch_hysteresis =
-        declare_parameter<double>("pass_kicker_switch_hysteresis", 0.4);
+    fsm_params.pass_kicker_switch_hysteresis = declare_parameter<double>("pass_kicker_switch_hysteresis", 0.4);
     fsm_params.pass_approach_standoff = declare_parameter<double>("pass_approach_standoff", 0.30);
     fsm_ = TaskFsm(fsm_params);
 
@@ -154,6 +153,7 @@ void TaskPlanner::publish_walk(double vx, double vy, double vyaw)
     msg.x_length = vx;
     msg.y_length = vy;
     msg.yaw = vyaw;
+    msg.flag = 1;
     Master2Ik_pub->publish(msg);
 }
 void TaskPlanner::publish_kick(const KickFoot &foot)
