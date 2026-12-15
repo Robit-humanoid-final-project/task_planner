@@ -173,6 +173,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.nav.enable = false;
         out.send_vision_cmd = true;
         out.vision_mode = 1;
+        out.vyaw = 1.5;
         break;
 
     case PlaySubState::APPROACH: {
