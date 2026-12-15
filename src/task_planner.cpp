@@ -238,11 +238,11 @@ void TaskPlanner::control_loop()
         switch (robot_id_)
         {
         case 1: // 상단
-            publish_set_yaw(90);
+            publish_set_yaw(-90);
             break;
 
         case 2: // 하단 (id: 2)
-            publish_set_yaw(-90);
+            publish_set_yaw(90);
             break;
         }
         yaw_settle_deadline_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
