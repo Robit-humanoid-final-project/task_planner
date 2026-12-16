@@ -120,6 +120,7 @@ struct FsmOutput
 
     // 상태 전이 이벤트 플래그 (로깅/디버깅용)
     bool warn_ready_ignored = false;
+    bool kick_end_timed_out = false;
     bool entered_first_initial = false;
     bool entered_penalty_initial = false;
 };
@@ -147,6 +148,7 @@ class TaskFsm
   private:
     void change_main_state(MainState next_main, FsmOutput &out);
     void change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out);
+    bool update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot);
     void handle_playing(const FsmInput &in, FsmOutput &out);
 
     FsmParams params_;
@@ -167,6 +169,9 @@ class TaskFsm
     double search_last_theta_{0.0};
     bool search_theta_initialized_{false};
     bool search_kick_camera_active_{false};
+    double kick_prepare_started_at_{-1.0};
+    double kick_started_at_{-1.0};
+    bool kick_command_sent_{false};
     double receive_wait_started_at_{-1.0};
     double pass_wait_started_at_{-1.0};
     bool receive_timed_out_{false};

@@ -6,6 +6,8 @@
 
 namespace task_planner
 {
+constexpr double kick_preparation_delay_seconds = 1.0;
+constexpr double kick_end_timeout_seconds = 5.0;
 
 TaskFsm::TaskFsm(const FsmParams &params) : params_(params)
 {
@@ -209,10 +211,9 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.vx = 0.0;
         out.vy = 0.0;
         out.vyaw = 0.0;
-        out.reset_motion_done = true;
-        out.send_kick = true;
-        out.is_shoot = false;
-        out.kick_foot = active_kick_foot_;
+        kick_prepare_started_at_ = in.now_seconds;
+        kick_started_at_ = -1.0;
+        kick_command_sent_ = false;
         break;
 
     case PlaySubState::SHOOT_KICK:
@@ -222,10 +223,9 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.vx = 0.0;
         out.vy = 0.0;
         out.vyaw = 0.0;
-        out.reset_motion_done = true;
-        out.send_kick = true;
-        out.is_shoot = true;
-        out.kick_foot = active_kick_foot_;
+        kick_prepare_started_at_ = in.now_seconds;
+        kick_started_at_ = -1.0;
+        kick_command_sent_ = false;
         break;
 
     case PlaySubState::RECEIVE:
@@ -244,6 +244,41 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.vyaw = 0.0;
         break;
     }
+}
+
+bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot)
+{
+    if (!kick_command_sent_)
+    {
+        out.send_nav = true;
+        out.nav.enable = false;
+        out.send_walk = true;
+        out.vx = 0.0;
+        out.vy = 0.0;
+        out.vyaw = 0.0;
+
+        if (in.now_seconds - kick_prepare_started_at_ >= kick_preparation_delay_seconds)
+        {
+            out.reset_motion_done = true;
+            out.send_kick = true;
+            out.is_shoot = is_shoot;
+            out.kick_foot = active_kick_foot_;
+            kick_command_sent_ = true;
+            kick_started_at_ = in.now_seconds;
+        }
+        return false;
+    }
+
+    if (in.motion_done)
+    {
+        return true;
+    }
+    if (in.now_seconds - kick_started_at_ >= kick_end_timeout_seconds)
+    {
+        out.kick_end_timed_out = true;
+        return true;
+    }
+    return false;
 }
 
 void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
@@ -571,7 +606,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     }
 
     case PlaySubState::PASS_KICK:
-        if (in.motion_done)
+        if (update_kick_motion(in, out, false))
         {
             pass_count_ = 1;
             pass_wait_started_at_ = in.now_seconds;
@@ -580,7 +615,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         break;
 
     case PlaySubState::SHOOT_KICK:
-        if (in.motion_done)
+        if (update_kick_motion(in, out, true))
         {
             pass_count_ = 0;
             change_play_sub_state(PlaySubState::SEARCH, in, out);

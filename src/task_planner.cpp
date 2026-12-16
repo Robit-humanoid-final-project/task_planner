@@ -225,6 +225,10 @@ void TaskPlanner::control_loop()
     {
         RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "페널티 후에는 SET 또는 PLAYING으로 전환");
     }
+    if (out.kick_end_timed_out)
+    {
+        RCLCPP_WARN(this->get_logger(), "킥 종료 신호 시간 초과(5sec)");
+    }
     if (out.entered_first_initial)
     {
         RCLCPP_INFO(this->get_logger(), "경기 시작 전 초기 대기");
