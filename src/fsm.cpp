@@ -176,7 +176,6 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.nav.enable = false;
         out.send_vision_cmd = true;
         out.vision_mode = 1;
-        out.vyaw = 1.5;
         search_rotation_radians_ = 0.0;
         search_theta_initialized_ = false;
         search_kick_camera_active_ = false;
@@ -486,8 +485,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             else
             {
                 const double full_turn = 2.0 * std::acos(-1.0);
-                const double yaw_delta =
-                    std::remainder(in.robot_global_theta - search_last_theta_, full_turn);
+                const double yaw_delta = std::remainder(in.robot_global_theta - search_last_theta_, full_turn);
                 search_rotation_radians_ = std::max(0.0, search_rotation_radians_ + yaw_delta);
                 search_last_theta_ = in.robot_global_theta;
 
