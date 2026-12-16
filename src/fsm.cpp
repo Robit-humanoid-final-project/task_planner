@@ -174,6 +174,9 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.send_vision_cmd = true;
         out.vision_mode = 1;
         out.vyaw = 1.5;
+        search_rotation_radians_ = 0.0;
+        search_theta_initialized_ = false;
+        search_kick_camera_active_ = false;
         break;
 
     case PlaySubState::APPROACH: {
@@ -436,6 +439,36 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             }
             return;
         }
+
+        if (std::isfinite(in.robot_global_theta))
+        {
+            if (!search_theta_initialized_)
+            {
+                search_last_theta_ = in.robot_global_theta;
+                search_theta_initialized_ = true;
+            }
+            else
+            {
+                const double full_turn = 2.0 * std::acos(-1.0);
+                const double yaw_delta =
+                    std::remainder(in.robot_global_theta - search_last_theta_, full_turn);
+                search_rotation_radians_ = std::max(0.0, search_rotation_radians_ + yaw_delta);
+                search_last_theta_ = in.robot_global_theta;
+
+                if (search_rotation_radians_ >= full_turn)
+                {
+                    search_rotation_radians_ = 0.0;
+                    search_kick_camera_active_ = !search_kick_camera_active_;
+                    out.send_vision_cmd = true;
+                    out.vision_mode = search_kick_camera_active_ ? 3 : 1;
+                }
+            }
+        }
+        else
+        {
+            search_theta_initialized_ = false;
+        }
+
         out.send_nav = true;
         out.nav.enable = false;
         out.send_walk = true;

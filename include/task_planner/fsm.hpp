@@ -163,6 +163,10 @@ class TaskFsm
     int detect_count_{0};
     int lost_count_{0};
     int align_count_{0};
+    double search_rotation_radians_{0.0};
+    double search_last_theta_{0.0};
+    bool search_theta_initialized_{false};
+    bool search_kick_camera_active_{false};
     double receive_wait_started_at_{-1.0};
     double pass_wait_started_at_{-1.0};
     bool receive_timed_out_{false};
