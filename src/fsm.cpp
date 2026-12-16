@@ -247,7 +247,9 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 {
     const bool valid_ball = in.is_vision_fresh && in.ball_detected;
     const double ball_dist = std::hypot(in.ball_rel_x, in.ball_rel_y);
-    const bool has_valid_rel_ball = (ball_dist > 1e-4);
+    const bool has_valid_rel_ball =
+        std::isfinite(in.ball_rel_x) && std::isfinite(in.ball_rel_y) && std::isfinite(ball_dist) && ball_dist > 1e-4;
+    const bool valid_ball_position = valid_ball && has_valid_rel_ball;
 
     KickCoordinationInput kick_input;
     kick_input.robot_id = in.robot_id;
@@ -312,7 +314,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                    /*avoid_ball=*/false};
     };
 
-    if (valid_ball)
+    if (valid_ball_position)
     {
         detect_count_++;
         lost_count_ = 0;
@@ -421,7 +423,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             set_approach_command();
             return;
         }
-        if (valid_ball && has_valid_rel_ball && detect_count_ >= params_.min_detect_frames)
+        if (valid_ball_position && detect_count_ >= params_.min_detect_frames)
         {
             if (ball_dist <= params_.d_enter)
             {
@@ -449,7 +451,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             change_play_sub_state(PlaySubState::SEARCH, in, out);
             return;
         }
-        if (valid_ball && has_valid_rel_ball && ball_dist <= params_.d_enter)
+        if (valid_ball_position && ball_dist <= params_.d_enter)
         {
             change_play_sub_state(PlaySubState::ALIGN, in, out);
             return;
@@ -465,7 +467,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             change_play_sub_state(PlaySubState::SEARCH, in, out);
             return;
         }
-        if (valid_ball && has_valid_rel_ball && ball_dist > params_.d_exit)
+        if (valid_ball_position && ball_dist > params_.d_exit)
         {
             change_play_sub_state(PlaySubState::APPROACH, in, out);
             set_approach_command();
@@ -475,7 +477,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         out.send_nav = true;
         out.nav.enable = false;
 
-        if (!valid_ball || !has_valid_rel_ball)
+        if (!valid_ball_position)
         {
             out.send_walk = true;
             out.vx = 0.0;
@@ -560,7 +562,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             receive_wait_started_at_ = in.now_seconds;
         }
 
-        if (pass_complete && valid_ball && has_valid_rel_ball && in.nav_arrived && ball_dist <= params_.d_enter)
+        if (pass_complete && valid_ball_position && ball_dist <= params_.d_enter)
         {
             pass_count_ = std::max(1, in.teammate_pass_count);
             receive_wait_started_at_ = -1.0;
