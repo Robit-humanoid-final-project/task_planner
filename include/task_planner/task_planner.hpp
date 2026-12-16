@@ -11,7 +11,7 @@
 #include "humanoid_interfaces/msg/nav_command.hpp"
 #include "humanoid_interfaces/msg/nav_feedback.hpp"
 #include "humanoid_interfaces/msg/vs_command.hpp"
-// #include "humanoid_interfaces/msg/vs_feedback.hpp"
+#include "humanoid_interfaces/msg/vs_feedback.hpp"
 #include "humanoid_interfaces/msg/team_data.hpp"
 #include "humanoid_interfaces/msg/vision2_local_observ.hpp"
 #include "humanoid_interfaces/msg/world_model.hpp"
@@ -35,7 +35,7 @@ class TaskPlanner : public rclcpp::Node
     using navComm = humanoid_interfaces::msg::NavCommand;
     using navFeedback = humanoid_interfaces::msg::NavFeedback;
     using VSComm = humanoid_interfaces::msg::VSCommand;
-    // using VSFeedback = humanoid_interfaces::msg::VSFeedback;
+    using VSFeedback = humanoid_interfaces::msg::VSFeedback;
     using VSObserv = humanoid_interfaces::msg::Vision2LocalObserv;
     using worldModel = humanoid_interfaces::msg::WorldModel;
     using teamData = humanoid_interfaces::msg::TeamData;
@@ -60,9 +60,9 @@ class TaskPlanner : public rclcpp::Node
     rclcpp::Publisher<VSComm>::SharedPtr VisionCommand_pub;
     std::string visionCommand_topic_name;
     void publish_vision_command(int comm);
-    // rclcpp::Subscription<VSFeedback>::SharedPtr VisionFeedback_sub;
-    // std::string visionFeedback_topic_name;
-    // void vision_feedback_callback(const VSFeedback::SharedPtr msg);
+    rclcpp::Subscription<VSFeedback>::SharedPtr VisionFeedback_sub;
+    std::string visionFeedback_topic_name;
+    void vision_feedback_callback(const VSFeedback::SharedPtr msg);
 
     rclcpp::Subscription<VSObserv>::SharedPtr VisionObserv_sub;
     std::string vision_observ_topic_name;

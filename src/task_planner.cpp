@@ -14,7 +14,7 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     navCommand_topic_name = declare_parameter<std::string>("navCommand_topic_name", "nav_command");
     navFeedback_topic_name = declare_parameter<std::string>("navFeedback_topic_name", "nav_feedback");
     visionCommand_topic_name = declare_parameter<std::string>("visionCommand_topic_name", "vision_command");
-    // visionFeedback_topic_name = declare_parameter<std::string>("visionFeedback_topic_name", "vision_feedback");
+    visionFeedback_topic_name = declare_parameter<std::string>("visionFeedback_topic_name", "vision_feedback");
     vision_observ_topic_name = declare_parameter<std::string>("vision_observ_topic_name", "/vision_packages");
     worldModel_topic_name = declare_parameter<std::string>("worldModel_topic_name", "world_model");
     ik_kick_topic_name = declare_parameter<std::string>("ik_kick_topic_name", "kick_flag");
@@ -50,9 +50,9 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     NavFeedback_sub = this->create_subscription<navFeedback>(
         navFeedback_topic_name, 10, std::bind(&TaskPlanner::navigation_feedback_callback, this, std::placeholders::_1));
     VisionCommand_pub = this->create_publisher<VSComm>(visionCommand_topic_name, 10);
-    // VisionFeedback_sub = this->create_subscription<VSFeedback>(
-    //     visionFeedback_topic_name, 10, std::bind(&TaskPlanner::vision_feedback_callback, this,
-    //     std::placeholders::_1));
+    VisionFeedback_sub = this->create_subscription<VSFeedback>(
+        visionFeedback_topic_name, 10,
+        std::bind(&TaskPlanner::vision_feedback_callback, this, std::placeholders::_1));
     VisionObserv_sub = this->create_subscription<VSObserv>(
         vision_observ_topic_name, 10, std::bind(&TaskPlanner::vision_observ_callback, this, std::placeholders::_1));
     WorldModel_sub = this->create_subscription<worldModel>(
@@ -87,10 +87,13 @@ void TaskPlanner::navigation_feedback_callback(const navFeedback::SharedPtr msg)
 {
     input_.nav_arrived = msg->status == 2 ? 1 : 0;
 }
-// void TaskPlanner::vision_feedback_callback(const VSFeedback::SharedPtr msg)
-// {
-//     int temp = msg->is_aligned;
-// }
+void TaskPlanner::vision_feedback_callback(const VSFeedback::SharedPtr msg)
+{
+    input_.ball_camera_edges.top = (msg->ball_edge_flags & VSFeedback::BALL_EDGE_TOP) != 0;
+    input_.ball_camera_edges.bottom = (msg->ball_edge_flags & VSFeedback::BALL_EDGE_BOTTOM) != 0;
+    input_.ball_camera_edges.left = (msg->ball_edge_flags & VSFeedback::BALL_EDGE_LEFT) != 0;
+    input_.ball_camera_edges.right = (msg->ball_edge_flags & VSFeedback::BALL_EDGE_RIGHT) != 0;
+}
 void TaskPlanner::vision_observ_callback(const VSObserv::SharedPtr msg)
 {
     input_.ball_rel_x = msg->ball[0]; // x

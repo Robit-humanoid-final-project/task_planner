@@ -67,4 +67,19 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     return out;
 }
 
+AlignOutput VisionAlignment::recover_from_camera_edge(const BallCameraEdges &edges) const
+{
+    AlignOutput out;
+    // 공이 중앙 쪽으로 오도록
+    if (edges.top != edges.bottom)
+    {
+        out.vx = edges.top ? max_vx_ : -max_vx_;
+    }
+    if (edges.left != edges.right)
+    {
+        out.vy = edges.left ? max_vy_ : -max_vy_;
+    }
+    return out;
+}
+
 } // namespace task_planner

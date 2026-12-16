@@ -23,6 +23,14 @@ struct AlignInput
     double yaw_err{0.0};
 };
 
+struct BallCameraEdges
+{
+    bool top{false};
+    bool bottom{false};
+    bool left{false};
+    bool right{false};
+};
+
 struct AlignOutput
 {
     double vx{0.0};
@@ -41,6 +49,8 @@ class VisionAlignment
     void reset();
     // 보행 속도 계산
     AlignOutput compute(const AlignInput &in);
+    // 공이 화면 경계에 있을 때 화면 안쪽으로 오도록 보행 속도 계산
+    AlignOutput recover_from_camera_edge(const BallCameraEdges &edges) const;
 
   private:
     KickFoot selectFoot(double ball_y);

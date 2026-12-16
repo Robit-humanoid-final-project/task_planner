@@ -61,6 +61,7 @@ struct FsmInput
 
     bool is_vision_fresh = false;
     bool ball_detected = false;
+    BallCameraEdges ball_camera_edges;
     double ball_rel_x = 0.0;
     double ball_rel_y = 0.0;
 

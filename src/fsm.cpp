@@ -451,6 +451,24 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         change_play_sub_state(PlaySubState::SEARCH, in, out);
     }
 
+    const bool tracking_local_ball = play_sub_state_ == PlaySubState::SEARCH ||
+                                    play_sub_state_ == PlaySubState::APPROACH ||
+                                    play_sub_state_ == PlaySubState::ALIGN;
+    const auto &camera_edges = in.ball_camera_edges;
+    if (in.is_vision_fresh && tracking_local_ball &&
+        (camera_edges.top || camera_edges.bottom || camera_edges.left || camera_edges.right))
+    {
+        const AlignOutput recovery = vision_aligner_.recover_from_camera_edge(camera_edges);
+        out.send_nav = true;
+        out.nav.enable = false;
+        out.send_walk = true;
+        out.vx = recovery.vx;
+        out.vy = recovery.vy;
+        out.vyaw = 0.0;
+        out.flag = 1.0;
+        return;
+    }
+
     switch (play_sub_state_)
     {
     case PlaySubState::SEARCH:
