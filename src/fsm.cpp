@@ -170,7 +170,6 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
 
     switch (play_sub_state_)
     {
-    // TODO: search state가 안 먹히는 것 같음. 확인 필요함
     case PlaySubState::SEARCH:
         out.send_nav = true;
         out.nav.enable = false;
