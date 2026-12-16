@@ -518,7 +518,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             change_play_sub_state(PlaySubState::SEARCH, in, out);
             return;
         }
-        if (valid_ball_position && ball_dist <= params_.d_enter)
+        if (valid_ball_position && (ball_dist <= params_.d_enter || in.nav_arrived))
         {
             change_play_sub_state(PlaySubState::ALIGN, in, out);
             return;
