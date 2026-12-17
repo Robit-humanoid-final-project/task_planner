@@ -80,9 +80,9 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     teamDataRx_sub = this->create_subscription<teamData>(
         teamDataRx_topic_name, 10, std::bind(&TaskPlanner::team_data_callback, this, std::placeholders::_1));
 
-    Motion_Kick_pub = this->create_publisher<motionKick>(ik_kick_topic_name, 10);
+    Motion_Kick_pub = this->create_publisher<motionKick>(Motion_kick_topic_name, 10);
     Motion_Kick_end_sub = this->create_subscription<motionKick>(
-        ik_kick_end_topic_name, 10, std::bind(&TaskPlanner::motion_kick_end_callback, this, std::placeholders::_1));
+        Motion_kick_end_topic_name, 10, std::bind(&TaskPlanner::motion_kick_end_callback, this, std::placeholders::_1));
 
     control_timer_ =
         this->create_wall_timer(std::chrono::milliseconds(1000 / 20), std::bind(&TaskPlanner::control_loop, this));
