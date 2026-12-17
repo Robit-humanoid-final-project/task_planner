@@ -8,8 +8,11 @@
     visionFeedback_topic_name: "vision_feedback"
     vision_observ_topic_name: "/vision_packages"
     worldModel_topic_name: "world_model"
+
     ik_kick_topic_name: "kick_flag"
     ik_kick_end_topic_name: "kick_flag_end"
+    motion_kick_topic_name: "/motion_operator"
+    motion_kick_topic_end_name: "/motion_end"
 
     set_yaw_zero_topic_name: "/imu/set_yaw_0"
     set_yaw_90_topic_name: "/imu/set_yaw_90"
@@ -27,7 +30,7 @@
 
     single_robot_mode: false # 단독 테스트 시 true
 
-    pass_kick_distance: 1.5 # 실측 필요
+    pass_kick_distance: 1.0 # 실측 필요
     pass_receive_timeout: 3.0
     opponent_goal_x: 4.5
     opponent_goal_y: 0.0

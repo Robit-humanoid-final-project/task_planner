@@ -8,12 +8,13 @@
 
 #include "gamecontroller/msg/gamecontroldata.hpp"
 #include "humanoid_interfaces/msg/master2_ik_msg.hpp"
+#include "humanoid_interfaces/msg/motion_operator.hpp"
 #include "humanoid_interfaces/msg/nav_command.hpp"
 #include "humanoid_interfaces/msg/nav_feedback.hpp"
-#include "humanoid_interfaces/msg/vs_command.hpp"
-#include "humanoid_interfaces/msg/vs_feedback.hpp"
 #include "humanoid_interfaces/msg/team_data.hpp"
 #include "humanoid_interfaces/msg/vision2_local_observ.hpp"
+#include "humanoid_interfaces/msg/vs_command.hpp"
+#include "humanoid_interfaces/msg/vs_feedback.hpp"
 #include "humanoid_interfaces/msg/world_model.hpp"
 #include <std_msgs/msg/bool.hpp>
 #include <std_msgs/msg/empty.hpp>
@@ -39,8 +40,8 @@ class TaskPlanner : public rclcpp::Node
     using VSObserv = humanoid_interfaces::msg::Vision2LocalObserv;
     using worldModel = humanoid_interfaces::msg::WorldModel;
     using teamData = humanoid_interfaces::msg::TeamData;
-    // TODO: 추가할 거
-    // ta -> walk(kick, pass 등)
+    using motionKick = humanoid_interfaces::msg::MotionOperator;
+
     rclcpp::Subscription<controlData>::SharedPtr ControlData_sub;
     std::string gamecontroller2master_topic_name;
     void control_data_callback(const controlData::SharedPtr msg);
@@ -74,7 +75,7 @@ class TaskPlanner : public rclcpp::Node
 
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr IK_Kick_pub;
     std::string ik_kick_topic_name;
-    void publish_kick(const KickFoot &foot);
+    void publish_ik_kick(const KickFoot &foot);
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr IK_Kick_end_sub;
     std::string ik_kick_end_topic_name;
     void ik_kick_end_callback(const std_msgs::msg::Bool msg);
@@ -98,6 +99,13 @@ class TaskPlanner : public rclcpp::Node
     bool has_teammate_pose_{false};
 
     std::chrono::steady_clock::time_point last_teammate_data_time_{};
+
+    rclcpp::Publisher<motionKick>::SharedPtr Motion_Kick_pub;
+    std::string Motion_kick_topic_name;
+    void publish_motion_kick(const KickFoot &foot);
+    rclcpp::Subscription<motionKick>::SharedPtr Motion_Kick_end_sub;
+    std::string Motion_kick_end_topic_name;
+    void motion_kick_end_callback(const motionKick msg);
 
     // ---
     rclcpp::TimerBase::SharedPtr control_timer_;

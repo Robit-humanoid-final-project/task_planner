@@ -17,8 +17,11 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     visionFeedback_topic_name = declare_parameter<std::string>("visionFeedback_topic_name", "vision_feedback");
     vision_observ_topic_name = declare_parameter<std::string>("vision_observ_topic_name", "/vision_packages");
     worldModel_topic_name = declare_parameter<std::string>("worldModel_topic_name", "world_model");
+
     ik_kick_topic_name = declare_parameter<std::string>("ik_kick_topic_name", "kick_flag");
     ik_kick_end_topic_name = declare_parameter<std::string>("ik_kick_end_topic_name", "kick_flag_end");
+    Motion_kick_topic_name = declare_parameter<std::string>("motion_kick_topic_name", "/motion_operator");
+    Motion_kick_end_topic_name = declare_parameter<std::string>("motion_kick_topic_end_name", "/motion_end");
 
     set_yaw_zero_topic_name = declare_parameter<std::string>("set_yaw_zero_topic_name", "/imu/set_yaw_0");
     set_yaw_90_topic_name = declare_parameter<std::string>("set_yaw_90_topic_name", "/imu/set_yaw_90");
@@ -30,16 +33,12 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
 
     FsmParams fsm_params;
     fsm_params.single_robot_mode = declare_parameter<bool>("single_robot_mode", false);
-    fsm_params.ready_target_robot1.x =
-        static_cast<float>(declare_parameter<double>("ready_target_robot1_x", -0.5));
-    fsm_params.ready_target_robot1.y =
-        static_cast<float>(declare_parameter<double>("ready_target_robot1_y", 1.0));
+    fsm_params.ready_target_robot1.x = static_cast<float>(declare_parameter<double>("ready_target_robot1_x", -0.5));
+    fsm_params.ready_target_robot1.y = static_cast<float>(declare_parameter<double>("ready_target_robot1_y", 1.0));
     fsm_params.ready_target_robot1.theta =
         static_cast<float>(declare_parameter<double>("ready_target_robot1_theta", 0.0));
-    fsm_params.ready_target_robot2.x =
-        static_cast<float>(declare_parameter<double>("ready_target_robot2_x", -0.5));
-    fsm_params.ready_target_robot2.y =
-        static_cast<float>(declare_parameter<double>("ready_target_robot2_y", -1.0));
+    fsm_params.ready_target_robot2.x = static_cast<float>(declare_parameter<double>("ready_target_robot2_x", -0.5));
+    fsm_params.ready_target_robot2.y = static_cast<float>(declare_parameter<double>("ready_target_robot2_y", -1.0));
     fsm_params.ready_target_robot2.theta =
         static_cast<float>(declare_parameter<double>("ready_target_robot2_theta", 0.0));
     fsm_params.pass_kick_distance = declare_parameter<double>("pass_kick_distance", 1.5);
@@ -64,8 +63,7 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
         navFeedback_topic_name, 10, std::bind(&TaskPlanner::navigation_feedback_callback, this, std::placeholders::_1));
     VisionCommand_pub = this->create_publisher<VSComm>(visionCommand_topic_name, 10);
     VisionFeedback_sub = this->create_subscription<VSFeedback>(
-        visionFeedback_topic_name, 10,
-        std::bind(&TaskPlanner::vision_feedback_callback, this, std::placeholders::_1));
+        visionFeedback_topic_name, 10, std::bind(&TaskPlanner::vision_feedback_callback, this, std::placeholders::_1));
     VisionObserv_sub = this->create_subscription<VSObserv>(
         vision_observ_topic_name, 10, std::bind(&TaskPlanner::vision_observ_callback, this, std::placeholders::_1));
     WorldModel_sub = this->create_subscription<worldModel>(
@@ -81,6 +79,10 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     teamDataTx_pub = this->create_publisher<teamData>(teamDataTx_topic_name, 10);
     teamDataRx_sub = this->create_subscription<teamData>(
         teamDataRx_topic_name, 10, std::bind(&TaskPlanner::team_data_callback, this, std::placeholders::_1));
+
+    Motion_Kick_pub = this->create_publisher<motionKick>(ik_kick_topic_name, 10);
+    Motion_Kick_end_sub = this->create_subscription<motionKick>(
+        ik_kick_end_topic_name, 10, std::bind(&TaskPlanner::motion_kick_end_callback, this, std::placeholders::_1));
 
     control_timer_ =
         this->create_wall_timer(std::chrono::milliseconds(1000 / 20), std::bind(&TaskPlanner::control_loop, this));
@@ -135,6 +137,11 @@ void TaskPlanner::ik_kick_end_callback(const std_msgs::msg::Bool msg)
     if (msg.data)
         input_.motion_done = true;
 }
+void TaskPlanner::motion_kick_end_callback(const motionKick msg)
+{
+    if (msg.motion_end)
+        input_.motion_done = true;
+}
 void TaskPlanner::team_data_callback(const teamData &msg)
 {
     input_.teammate_global_theta = msg.robot_theta;
@@ -172,11 +179,18 @@ void TaskPlanner::publish_walk(double vx, double vy, double vyaw, double flag)
     msg.flag = flag;
     Master2Ik_pub->publish(msg);
 }
-void TaskPlanner::publish_kick(const KickFoot &foot)
+void TaskPlanner::publish_ik_kick(const KickFoot &foot)
 {
     std_msgs::msg::String msg;
     msg.data = (foot == KickFoot::LEFT) ? "left" : "right";
     IK_Kick_pub->publish(msg);
+}
+void TaskPlanner::publish_motion_kick(const KickFoot &foot)
+{
+    motionKick msg;
+    msg.motion_num = (foot == KickFoot::LEFT) ? 6 : 3; // 6: left weak kick, 3: right
+    msg.motion_end = 0;
+    Motion_Kick_pub->publish(msg);
 }
 void TaskPlanner::publish_vision_command(int comm)
 {
@@ -304,7 +318,8 @@ void TaskPlanner::control_loop()
     }
     if (out.send_kick) // kick foot
     {
-        publish_kick(out.kick_foot);
+        publish_ik_kick(out.kick_foot);
+        // TODO: motion kick 되면 연결
     }
 }
 
