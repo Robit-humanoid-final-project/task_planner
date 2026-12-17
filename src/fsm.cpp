@@ -9,6 +9,18 @@ namespace task_planner
 constexpr double kick_preparation_delay_seconds = 1.0;
 constexpr double kick_end_timeout_seconds = 5.0;
 
+namespace
+{
+
+NavCmdOut ready_nav_command(const FsmParams &params, int robot_id)
+{
+    const FsmParams::ReadyTarget &target =
+        robot_id == 2 ? params.ready_target_robot2 : params.ready_target_robot1;
+    return {true, target.x, target.y, target.theta, 0.10f, 0.15f, true, true};
+}
+
+} // namespace
+
 TaskFsm::TaskFsm(const FsmParams &params) : params_(params)
 {
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
@@ -31,7 +43,7 @@ FsmOutput TaskFsm::update(const FsmInput &in)
 
     if (in.gc_state >= 0 && in.gc_state <= 4)
     {
-        change_main_state(static_cast<MainState>(in.gc_state), out);
+        change_main_state(static_cast<MainState>(in.gc_state), in, out);
     }
 
     switch (main_state_)
@@ -60,14 +72,7 @@ FsmOutput TaskFsm::update(const FsmInput &in)
         else // left 진영 내 지정된 위치로 이동
         {
             out.send_nav = true;
-            out.nav = {true,
-                       params_.ready_target_x,
-                       params_.ready_target_y,
-                       params_.ready_target_theta,
-                       0.10f,
-                       0.15f,
-                       /*forbid_right_half=*/true,
-                       /*avoid_ball=*/true};
+            out.nav = ready_nav_command(params_, in.robot_id);
         }
         break;
 
@@ -79,7 +84,7 @@ FsmOutput TaskFsm::update(const FsmInput &in)
     return out;
 }
 
-void TaskFsm::change_main_state(MainState next_main, FsmOutput &out)
+void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutput &out)
 {
     if (main_state_ == next_main)
     {
@@ -125,14 +130,7 @@ void TaskFsm::change_main_state(MainState next_main, FsmOutput &out)
         has_game_started_ = true;
         out.send_set_yaw = true;
         out.send_nav = true;
-        out.nav = {true,
-                   params_.ready_target_x,
-                   params_.ready_target_y,
-                   params_.ready_target_theta,
-                   0.10f,
-                   0.15f,
-                   /*forbid_right_half=*/true,
-                   /*avoid_ball=*/true};
+        out.nav = ready_nav_command(params_, in.robot_id);
         break;
 
     case MainState::SET:

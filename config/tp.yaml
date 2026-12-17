@@ -18,6 +18,13 @@
     teamDataTx_topic_name: "/TeamData"
     teamDataRx_topic_name: "/Team2Data"
 
+    ready_target_robot1_x: -1.0
+    ready_target_robot1_y: 1.0 # 1이 상단
+    ready_target_robot1_theta: 0.0
+    ready_target_robot2_x: -1.0
+    ready_target_robot2_y: -1.0
+    ready_target_robot2_theta: 0.0
+
     pass_kick_distance: 1.5 # 실측 필요
     pass_receive_timeout: 3.0
     opponent_goal_x: 4.5

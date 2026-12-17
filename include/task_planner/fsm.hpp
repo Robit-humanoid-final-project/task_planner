@@ -31,6 +31,13 @@ enum class PlaySubState : int
 
 struct FsmParams
 {
+    struct ReadyTarget
+    {
+        float x;
+        float y;
+        float theta;
+    };
+
     double d_enter = 0.45; // APPROACH -> ALIGN 진입 거리 (m) (히스테리시스 적용)
     double d_exit = 0.60;  // ALIGN -> APPROACH 이탈 거리 (m)
     int min_detect_frames = 3;
@@ -47,10 +54,8 @@ struct FsmParams
     double pass_kicker_switch_hysteresis = 0.4;
     double pass_approach_standoff = 0.30;
 
-    // READY 상태 LEFT 진영 내 목표 준비 위치
-    float ready_target_x = -2.0f;
-    float ready_target_y = 0.0f;
-    float ready_target_theta = 0.0f;
+    ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};
+    ReadyTarget ready_target_robot2{-1.0f, -1.0f, 0.0f};
 };
 
 struct FsmInput
@@ -147,7 +152,7 @@ class TaskFsm
     }
 
   private:
-    void change_main_state(MainState next_main, FsmOutput &out);
+    void change_main_state(MainState next_main, const FsmInput &in, FsmOutput &out);
     void change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out);
     bool update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot);
     void handle_playing(const FsmInput &in, FsmOutput &out);
