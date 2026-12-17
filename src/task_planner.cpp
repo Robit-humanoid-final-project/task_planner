@@ -29,6 +29,7 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     robot_id_ = declare_parameter<int>("robot_id", 1);
 
     FsmParams fsm_params;
+    fsm_params.single_robot_mode = declare_parameter<bool>("single_robot_mode", false);
     fsm_params.ready_target_robot1.x =
         static_cast<float>(declare_parameter<double>("ready_target_robot1_x", -0.5));
     fsm_params.ready_target_robot1.y =

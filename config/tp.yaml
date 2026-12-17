@@ -25,6 +25,8 @@
     ready_target_robot2_y: -1.0
     ready_target_robot2_theta: 0.0
 
+    single_robot_mode: false # 단독 테스트 시 true
+
     pass_kick_distance: 1.5 # 실측 필요
     pass_receive_timeout: 3.0
     opponent_goal_x: 4.5

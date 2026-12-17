@@ -312,12 +312,14 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     kick_input.robot_x = in.robot_global_x;
     kick_input.robot_y = in.robot_global_y;
     kick_input.robot_theta = in.robot_global_theta;
-    kick_input.teammate_data_fresh = in.teammate_data_fresh;
-    kick_input.teammate_playing = in.teammate_main_state == static_cast<int>(MainState::PLAYING);
+    const bool teammate_data_usable = !params_.single_robot_mode && in.teammate_data_fresh;
+    kick_input.teammate_data_fresh = teammate_data_usable;
+    kick_input.teammate_playing =
+        teammate_data_usable && in.teammate_main_state == static_cast<int>(MainState::PLAYING);
     kick_input.teammate_robot_id = in.teammate_robot_id;
     kick_input.teammate_robot_x = in.teammate_robot_global_x;
     kick_input.teammate_robot_y = in.teammate_robot_global_y;
-    kick_input.teammate_ball_detected = in.teammate_data_fresh && in.teammate_ball_detected;
+    kick_input.teammate_ball_detected = teammate_data_usable && in.teammate_ball_detected;
     kick_input.teammate_ball_x = in.teammate_ball_global_x;
     kick_input.teammate_ball_y = in.teammate_ball_global_y;
     kick_input.teammate_robot_theta = in.teammate_global_theta;
@@ -332,8 +334,8 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     kick_input.obstacles = in.obstacles;
     KickDecision kick_decision = kick_coordinator_.decide(kick_input, params_.pass_kick_distance);
     const bool teammate_is_passing =
-        in.teammate_data_fresh && (in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_KICK) ||
-                                   in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_WAIT));
+        teammate_data_usable && (in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_KICK) ||
+                                 in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_WAIT));
     if (teammate_is_passing)
     {
         const double pass_ball_x = kick_decision.ball_available
@@ -379,7 +381,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         align_count_ = 0;
     }
 
-    const bool teammate_pass_active = in.teammate_data_fresh && in.teammate_pass_count > 0;
+    const bool teammate_pass_active = teammate_data_usable && in.teammate_pass_count > 0;
     const bool pass_in_progress =
         play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::PASS_WAIT ||
         play_sub_state_ == PlaySubState::SHOOT_KICK || pass_count_ > 0 || teammate_pass_active || teammate_is_passing;
@@ -394,17 +396,17 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         }
     }
 
-    if (in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_WAIT))
+    if (!teammate_data_usable || in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_WAIT))
     {
         receive_timed_out_ = false;
     }
 
     if (play_sub_state_ == PlaySubState::PASS_WAIT)
     {
-        const bool receiver_started_attack = in.teammate_data_fresh && in.teammate_pass_count >= pass_count_ &&
+        const bool receiver_started_attack = teammate_data_usable && in.teammate_pass_count >= pass_count_ &&
                                              in.teammate_pass_count > 0 &&
                                              in.teammate_sub_state != static_cast<int>(PlaySubState::RECEIVE);
-        const bool receiver_aborted = in.teammate_data_fresh &&
+        const bool receiver_aborted = teammate_data_usable &&
                                       in.teammate_sub_state != static_cast<int>(PlaySubState::RECEIVE) &&
                                       in.teammate_pass_count == 0;
         const bool timed_out =
@@ -425,7 +427,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 
     if (play_sub_state_ == PlaySubState::SUPPORT)
     {
-        const bool teammate_ready_for_new_play = in.teammate_data_fresh && in.teammate_pass_count == 0 &&
+        const bool teammate_ready_for_new_play = teammate_data_usable && in.teammate_pass_count == 0 &&
                                                  in.teammate_sub_state == static_cast<int>(PlaySubState::SEARCH) &&
                                                  kick_decision.is_kicker;
         if (teammate_ready_for_new_play)
@@ -449,7 +451,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::SHOOT_KICK;
     if (kick_decision.ball_available && !in_kick_motion && play_sub_state_ != PlaySubState::RECEIVE &&
         !kick_decision.is_kicker && !receive_timed_out_ && pass_count_ == 0 &&
-        (!in.teammate_data_fresh || in.teammate_pass_count == 0))
+        (!teammate_data_usable || in.teammate_pass_count == 0))
     {
         change_play_sub_state(PlaySubState::RECEIVE, in, out);
     }
@@ -460,8 +462,8 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         return;
     }
     else if (play_sub_state_ == PlaySubState::RECEIVE && kick_decision.is_kicker &&
-             (!in.teammate_data_fresh || (in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_KICK) &&
-                                          in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_WAIT))))
+             (!teammate_data_usable || (in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_KICK) &&
+                                        in.teammate_sub_state != static_cast<int>(PlaySubState::PASS_WAIT))))
     {
         receive_wait_started_at_ = -1.0;
         change_play_sub_state(PlaySubState::SEARCH, in, out);
@@ -571,7 +573,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         AlignInput align_in;
         align_in.ball_x = in.ball_rel_x;
         align_in.ball_y = in.ball_rel_y;
-        if (pass_count_ == 0 && !kick_decision.receive_target_valid)
+        if (pass_count_ == 0 && !kick_decision.receive_target_valid && !params_.single_robot_mode)
         {
             out.send_walk = true;
             out.vx = 0.0;
@@ -579,9 +581,11 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             out.vyaw = 0.0;
             return;
         }
-        const double target_heading = pass_count_ == 0 ? kick_decision.pass_heading
-                                                       : std::atan2(params_.opponent_goal_y - in.ball_global_y,
-                                                                    params_.opponent_goal_x - in.ball_global_x);
+        const double target_heading =
+            pass_count_ == 0 && kick_decision.receive_target_valid
+                ? kick_decision.pass_heading
+                : std::atan2(params_.opponent_goal_y - in.ball_global_y,
+                             params_.opponent_goal_x - in.ball_global_x);
         align_in.yaw_err = std::remainder(target_heading - in.robot_global_theta, 2.0 * std::acos(-1.0));
 
         const AlignOutput align_out = vision_aligner_.compute(align_in);
@@ -622,9 +626,17 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     case PlaySubState::PASS_KICK:
         if (update_kick_motion(in, out, false))
         {
-            pass_count_ = 1;
-            pass_wait_started_at_ = in.now_seconds;
-            change_play_sub_state(PlaySubState::PASS_WAIT, in, out);
+            if (!params_.single_robot_mode)
+            {
+                pass_count_ = 1;
+                pass_wait_started_at_ = in.now_seconds;
+                change_play_sub_state(PlaySubState::PASS_WAIT, in, out);
+            }
+            else
+            {
+                pass_count_ = 0;
+                change_play_sub_state(PlaySubState::SEARCH, in, out);
+            }
         }
         break;
 
@@ -638,7 +650,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 
     case PlaySubState::RECEIVE: {
         const bool pass_complete =
-            in.teammate_data_fresh && in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_WAIT);
+            teammate_data_usable && in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_WAIT);
         if (pass_complete && receive_wait_started_at_ < 0.0)
         {
             receive_wait_started_at_ = in.now_seconds;
