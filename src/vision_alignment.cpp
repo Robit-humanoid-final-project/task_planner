@@ -44,7 +44,7 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     const double err_x = in.ball_x - target.x;
     const double err_y = in.ball_y - target.y;
 
-    const bool x_ok = std::abs(err_x) <= tol_x_;
+    const bool x_ok = err_x <= tol_x_;
     const bool y_ok = std::abs(err_y) <= tol_y_;
     const bool yaw_ok = std::abs(in.yaw_err) <= tol_yaw_;
 

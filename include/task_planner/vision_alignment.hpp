@@ -61,8 +61,8 @@ class VisionAlignment
     double foot_switch_hysteresis_{0.04}; // 진동 방지
 
     // 킥존 허용 오차 (m)
-    double tol_x_{0.020};
-    double tol_y_{0.025};
+    double tol_x_{0.100};
+    double tol_y_{0.030};
     double tol_yaw_{0.06}; // rad
 
     // Proportional
@@ -70,8 +70,8 @@ class VisionAlignment
     double kp_y_{40.0};
     double kp_yaw_{20.0};
 
-    double max_vx_{5.0};
-    double max_vy_{10.0};
+    double max_vx_{20.0};
+    double max_vy_{20.0};
     double max_vyaw_{5.0};
 };
 
