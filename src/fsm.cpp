@@ -50,12 +50,6 @@ FsmOutput TaskFsm::update(const FsmInput &in)
     switch (main_state_)
     {
     case MainState::INITIAL:
-        if (has_game_started_ && (!in.nav_arrived || out.entered_penalty_initial))
-        {
-            out.send_nav = true;
-            out.nav = ready_nav_command(params_, in.robot_id);
-            break;
-        }
         out.send_nav = true;
         out.nav.enable = false;
         out.send_walk = true;
@@ -75,6 +69,16 @@ FsmOutput TaskFsm::update(const FsmInput &in)
         break;
 
     case MainState::READY:
+        if (has_game_started_)
+        {
+            out.send_nav = true;
+            out.nav.enable = false;
+            out.send_walk = true;
+            out.vx = 0.0;
+            out.vy = 0.0;
+            out.vyaw = 0.0;
+            break;
+        }
         if (out.send_nav && out.nav.enable)
         {
             break;
@@ -143,6 +147,13 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
         if (has_game_started_)
         {
             out.entered_penalty_ready = true;
+            out.send_nav = true;
+            out.nav.enable = false;
+            out.send_walk = true;
+            out.vx = 0.0;
+            out.vy = 0.0;
+            out.vyaw = 0.0;
+            break;
         }
         out.send_set_yaw = true;
         out.send_nav = true;
