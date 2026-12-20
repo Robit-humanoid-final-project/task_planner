@@ -144,11 +144,24 @@ void TaskPlanner::motion_kick_end_callback(const motionKick msg)
 }
 void TaskPlanner::team_data_callback(const teamData &msg)
 {
+    if ((msg.robot_id != 1 && msg.robot_id != 2) || msg.robot_id == robot_id_)
+    {
+        return;
+    }
+
     input_.teammate_global_theta = msg.robot_theta;
     input_.teammate_main_state = msg.main_state;
     input_.teammate_sub_state = msg.sub_state;
+    input_.teammate_penalty_active = msg.penalty_active;
     input_.teammate_robot_id = msg.robot_id;
     input_.teammate_pass_count = msg.pass_count;
+    input_.teammate_coordination_valid = msg.coordination_valid;
+    input_.teammate_kicker_id = msg.kicker_id;
+    input_.teammate_kick_origin_x = msg.kick_origin_x;
+    input_.teammate_kick_origin_y = msg.kick_origin_y;
+    input_.teammate_receive_target_valid = msg.receive_target_valid;
+    input_.teammate_receive_target_x = msg.receive_target_x;
+    input_.teammate_receive_target_y = msg.receive_target_y;
     input_.teammate_robot_global_x = msg.robot_x;
     input_.teammate_robot_global_y = msg.robot_y;
     input_.teammate_ball_detected = msg.ball_detected;
@@ -248,13 +261,17 @@ void TaskPlanner::control_loop()
         team_data.ball_dist = team_data.ball_detected ? std::hypot(input_.ball_global_x - input_.robot_global_x,
                                                                    input_.ball_global_y - input_.robot_global_y)
                                                       : 0.0;
+        team_data.coordination_valid = out.coordination_valid;
+        team_data.kicker_id = static_cast<uint8_t>(out.kicker_id);
+        team_data.kick_origin_x = static_cast<float>(out.kick_origin_x);
+        team_data.kick_origin_y = static_cast<float>(out.kick_origin_y);
+        team_data.receive_target_valid = out.receive_target_valid;
+        team_data.receive_target_x = static_cast<float>(out.receive_target_x);
+        team_data.receive_target_y = static_cast<float>(out.receive_target_y);
+        team_data.penalty_active = fsm_.penalty_active();
         publish_team_data_tx(team_data);
     }
 
-    if (out.warn_ready_ignored)
-    {
-        RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "페널티 후에는 SET 또는 PLAYING으로 전환");
-    }
     if (out.kick_end_timed_out)
     {
         RCLCPP_WARN(this->get_logger(), "킥 종료 신호 시간 초과(5sec)");
@@ -265,7 +282,15 @@ void TaskPlanner::control_loop()
     }
     if (out.entered_penalty_initial)
     {
-        RCLCPP_WARN(this->get_logger(), "페널티 복귀 (pass_count 리셋)");
+        RCLCPP_WARN(this->get_logger(), "장애물 접촉: 세팅 위치로 이동(30초), pass count 리셋");
+    }
+    if (out.entered_penalty_ready)
+    {
+        RCLCPP_WARN(this->get_logger(), "필드 이탈: 세팅 위치로 이동(30초)");
+    }
+    if (out.entered_penalty_set)
+    {
+        RCLCPP_WARN(this->get_logger(), "넘어짐: 현재 위치 10초 대기");
     }
     if (out.send_set_yaw)
     {
