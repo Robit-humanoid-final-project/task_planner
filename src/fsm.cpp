@@ -409,23 +409,13 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         const double approach_x = kick_decision.kick_origin_x - params_.pass_approach_standoff * std::cos(target_theta);
         const double approach_y = kick_decision.kick_origin_y - params_.pass_approach_standoff * std::sin(target_theta);
         out.send_nav = true;
-        const bool approach_in_own_half = params_.opponent_goal_x >= 0.0 ? approach_x <= 0.0 : approach_x >= 0.0;
-        if (!approach_in_own_half)
-        {
-            out.nav.enable = false;
-            out.send_walk = true;
-            out.vx = 0.0;
-            out.vy = 0.0;
-            out.vyaw = 0.0;
-            return;
-        }
         out.nav = {true,
                    static_cast<float>(approach_x),
                    static_cast<float>(approach_y),
                    static_cast<float>(target_theta),
                    0.20f,
                    0.25f,
-                   /*forbid_right_half=*/params_.opponent_goal_x >= 0.0,
+                   /*forbid_right_half=*/false,
                    /*avoid_ball=*/false};
     };
 
@@ -810,7 +800,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                        static_cast<float>(receive_theta),
                        0.10f,
                        0.20f,
-                       /*forbid_right_half=*/params_.opponent_goal_x >= 0.0,
+                       /*forbid_right_half=*/false,
                        /*avoid_ball=*/false};
         }
         else
