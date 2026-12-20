@@ -8,6 +8,7 @@ namespace
 {
 
 constexpr double minimum_translation_speed = 4.0;
+constexpr double camera_edge_recovery_speed = 20.0;
 
 double apply_minimum_speed(double speed)
 {
@@ -89,14 +90,15 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
 AlignOutput VisionAlignment::recover_from_camera_edge(const BallCameraEdges &edges) const
 {
     AlignOutput out;
+    const double direction_x = edges.top == edges.bottom ? 0.0 : (edges.top ? 1.0 : -1.0);
+    const double direction_y = edges.left == edges.right ? 0.0 : (edges.left ? 1.0 : -1.0);
+    const double direction_magnitude = std::hypot(direction_x, direction_y);
+
     // 공이 중앙 쪽으로 오도록
-    if (edges.top != edges.bottom)
+    if (direction_magnitude > 0.0)
     {
-        out.vx = edges.top ? max_vx_ : -max_vx_;
-    }
-    if (edges.left != edges.right)
-    {
-        out.vy = edges.left ? max_vy_ : -max_vy_;
+        out.vx = camera_edge_recovery_speed * direction_x / direction_magnitude;
+        out.vy = camera_edge_recovery_speed * direction_y / direction_magnitude;
     }
     return out;
 }

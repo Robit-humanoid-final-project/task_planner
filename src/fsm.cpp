@@ -381,10 +381,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     const auto &camera_edges = in.ball_camera_edges;
     const bool camera_edge_visible =
         in.is_vision_fresh && (camera_edges.top || camera_edges.bottom || camera_edges.left || camera_edges.right);
-    const bool tracking_local_ball = play_sub_state_ == PlaySubState::SEARCH ||
-                                     play_sub_state_ == PlaySubState::APPROACH ||
-                                     play_sub_state_ == PlaySubState::ALIGN;
-    if (camera_edge_visible && tracking_local_ball && kick_decision.is_kicker)
+    if (camera_edge_visible && play_sub_state_ == PlaySubState::ALIGN && kick_decision.is_kicker)
     {
         const AlignOutput recovery = vision_aligner_.recover_from_camera_edge(camera_edges);
         out.send_nav = true;
