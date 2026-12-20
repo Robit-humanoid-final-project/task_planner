@@ -26,7 +26,7 @@ double apply_minimum_speed(double speed, int &last_direction)
     {
         if (std::abs(speed) < translation_speed_hysteresis)
         {
-            return 0.0;
+            return last_direction * minimum_translation_speed;
         }
         last_direction = requested_direction;
     }
