@@ -4,10 +4,43 @@
 
 namespace task_planner
 {
+namespace
+{
+
+constexpr double minimum_translation_speed = 4.0;
+constexpr double translation_speed_hysteresis = 0.5;
+
+double apply_minimum_speed(double speed, int &last_direction)
+{
+    if (speed == 0.0)
+    {
+        return 0.0;
+    }
+
+    const int requested_direction = speed > 0.0 ? 1 : -1;
+    if (last_direction == 0)
+    {
+        last_direction = requested_direction;
+    }
+    else if (requested_direction != last_direction)
+    {
+        if (std::abs(speed) < translation_speed_hysteresis)
+        {
+            return 0.0;
+        }
+        last_direction = requested_direction;
+    }
+
+    return last_direction * std::max(std::abs(speed), minimum_translation_speed);
+}
+
+} // namespace
 
 void VisionAlignment::reset()
 {
     selected_foot_ = KickFoot::NONE;
+    vx_direction_ = 0;
+    vy_direction_ = 0;
     // 추후 D항(미분)이나 저역통과필터(LPF) 추가 시 여기서 내부 상태 초기화
 }
 
@@ -59,8 +92,8 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     const double raw_vy = y_ok ? 0.0 : (kp_y_ * err_y);
     const double raw_vyaw = yaw_ok ? 0.0 : (kp_yaw_ * in.yaw_err);
     // clamp(v, min, max): min <= v <= max 범위 제한
-    out.vx = std::clamp(raw_vx, -max_vx_, max_vx_);
-    out.vy = std::clamp(raw_vy, -max_vy_, max_vy_);
+    out.vx = apply_minimum_speed(std::clamp(raw_vx, -max_vx_, max_vx_), vx_direction_);
+    out.vy = apply_minimum_speed(std::clamp(raw_vy, -max_vy_, max_vy_), vy_direction_);
     out.vyaw = std::clamp(raw_vyaw, -max_vyaw_, max_vyaw_);
     out.is_aligned = false;
 
