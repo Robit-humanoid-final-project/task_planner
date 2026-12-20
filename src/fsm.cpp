@@ -416,10 +416,11 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                    /*avoid_ball=*/false};
     };
 
-    const bool valid_ball_for_tracking =
-        valid_ball_position &&
-        ((kick_decision.ball_available && kick_decision.is_kicker) || play_sub_state_ == PlaySubState::RECEIVE);
-    if (valid_ball_for_tracking)
+    const bool can_track_ball =
+        (kick_decision.ball_available && kick_decision.is_kicker) || play_sub_state_ == PlaySubState::RECEIVE;
+    const bool valid_ball_for_navigation = valid_ball && can_track_ball;
+    const bool valid_ball_for_tracking = valid_ball_position && can_track_ball;
+    if (valid_ball_for_navigation)
     {
         detect_count_++;
         lost_count_ = 0;
@@ -562,9 +563,9 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             set_approach_command();
             return;
         }
-        if (valid_ball_for_tracking && detect_count_ >= params_.min_detect_frames)
+        if (valid_ball_for_navigation && detect_count_ >= params_.min_detect_frames)
         {
-            if (ball_dist <= params_.d_enter)
+            if (valid_ball_for_tracking && ball_dist <= params_.d_enter)
             {
                 change_play_sub_state(PlaySubState::ALIGN, in, out);
             }
