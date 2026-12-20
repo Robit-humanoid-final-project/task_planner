@@ -66,12 +66,12 @@ class VisionAlignment
     double tol_yaw_{0.06}; // rad
 
     // Proportional
-    double kp_x_{20.0};
+    double kp_x_{30.0};
     double kp_y_{40.0};
     double kp_yaw_{20.0};
 
-    double max_vx_{20.0};
-    double max_vy_{20.0};
+    double max_vx_{30.0};
+    double max_vy_{30.0};
     double max_vyaw_{5.0};
 };
 
