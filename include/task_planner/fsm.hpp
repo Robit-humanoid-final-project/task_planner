@@ -84,8 +84,16 @@ struct FsmInput
     bool teammate_data_fresh = false;
     int teammate_main_state = 0;
     int teammate_sub_state = 0;
+    bool teammate_penalty_active = false;
     int teammate_robot_id = 2;
     int teammate_pass_count = 0;
+    bool teammate_coordination_valid = false;
+    int teammate_kicker_id = 0;
+    double teammate_kick_origin_x = 0.0;
+    double teammate_kick_origin_y = 0.0;
+    bool teammate_receive_target_valid = false;
+    double teammate_receive_target_x = 0.0;
+    double teammate_receive_target_y = 0.0;
     bool teammate_ball_detected = false;
     double teammate_ball_global_x = 0.0;
     double teammate_ball_global_y = 0.0;
@@ -125,11 +133,20 @@ struct FsmOutput
 
     bool send_set_yaw = false;
 
+    bool coordination_valid = false;
+    int kicker_id = 0;
+    double kick_origin_x = 0.0;
+    double kick_origin_y = 0.0;
+    bool receive_target_valid = false;
+    double receive_target_x = 0.0;
+    double receive_target_y = 0.0;
+
     // 상태 전이 이벤트 플래그 (로깅/디버깅용)
-    bool warn_ready_ignored = false;
     bool kick_end_timed_out = false;
     bool entered_first_initial = false;
     bool entered_penalty_initial = false;
+    bool entered_penalty_ready = false;
+    bool entered_penalty_set = false;
 };
 
 class TaskFsm
@@ -150,6 +167,12 @@ class TaskFsm
     int pass_count() const
     {
         return pass_count_;
+    }
+
+    bool penalty_active() const
+    {
+        return has_game_started_ &&
+               (main_state_ == MainState::INITIAL || main_state_ == MainState::READY || main_state_ == MainState::SET);
     }
 
   private:
