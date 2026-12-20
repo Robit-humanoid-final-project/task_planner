@@ -8,30 +8,18 @@ namespace
 {
 
 constexpr double minimum_translation_speed = 4.0;
-constexpr double translation_speed_hysteresis = 0.5;
 
-double apply_minimum_speed(double speed, int &last_direction)
+double apply_minimum_speed(double speed)
 {
-    if (speed == 0.0)
+    if (speed > 0.0 && speed < minimum_translation_speed)
     {
-        return 0.0;
+        return minimum_translation_speed;
     }
-
-    const int requested_direction = speed > 0.0 ? 1 : -1;
-    if (last_direction == 0)
+    if (speed < 0.0 && speed > -minimum_translation_speed)
     {
-        last_direction = requested_direction;
+        return -minimum_translation_speed;
     }
-    else if (requested_direction != last_direction)
-    {
-        if (std::abs(speed) < translation_speed_hysteresis)
-        {
-            return last_direction * minimum_translation_speed;
-        }
-        last_direction = requested_direction;
-    }
-
-    return last_direction * std::max(std::abs(speed), minimum_translation_speed);
+    return speed;
 }
 
 } // namespace
@@ -39,8 +27,6 @@ double apply_minimum_speed(double speed, int &last_direction)
 void VisionAlignment::reset()
 {
     selected_foot_ = KickFoot::NONE;
-    vx_direction_ = 0;
-    vy_direction_ = 0;
     // 추후 D항(미분)이나 저역통과필터(LPF) 추가 시 여기서 내부 상태 초기화
 }
 
@@ -77,7 +63,7 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     const double err_x = in.ball_x - target.x;
     const double err_y = in.ball_y - target.y;
 
-    const bool x_ok = err_x <= tol_x_;
+    const bool x_ok = err_x >= 0.0 && err_x <= tol_x_;
     const bool y_ok = std::abs(err_y) <= tol_y_;
     const bool yaw_ok = std::abs(in.yaw_err) <= tol_yaw_;
 
@@ -92,8 +78,8 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     const double raw_vy = y_ok ? 0.0 : (kp_y_ * err_y);
     const double raw_vyaw = yaw_ok ? 0.0 : (kp_yaw_ * in.yaw_err);
     // clamp(v, min, max): min <= v <= max 범위 제한
-    out.vx = apply_minimum_speed(std::clamp(raw_vx, -max_vx_, max_vx_), vx_direction_);
-    out.vy = apply_minimum_speed(std::clamp(raw_vy, -max_vy_, max_vy_), vy_direction_);
+    out.vx = apply_minimum_speed(std::clamp(raw_vx, -max_vx_, max_vx_));
+    out.vy = apply_minimum_speed(std::clamp(raw_vy, -max_vy_, max_vy_));
     out.vyaw = std::clamp(raw_vyaw, -max_vyaw_, max_vyaw_);
     out.is_aligned = false;
 

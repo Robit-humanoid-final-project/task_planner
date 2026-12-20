@@ -73,9 +73,6 @@ class VisionAlignment
     double max_vx_{40.0};
     double max_vy_{40.0};
     double max_vyaw_{5.0};
-
-    int vx_direction_{0};
-    int vy_direction_{0};
 };
 
 } // namespace task_planner
