@@ -531,13 +531,12 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     const bool in_kick_motion =
         play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::SHOOT_KICK;
     if (kick_decision.ball_available && !in_kick_motion && play_sub_state_ != PlaySubState::RECEIVE &&
-        !kick_decision.is_kicker && !receive_timed_out_ && pass_count_ == 0 &&
-        (!teammate_data_usable || in.teammate_pass_count == 0))
+        !kick_decision.is_kicker && !receive_timed_out_ && pass_count_ == 0)
     {
         change_play_sub_state(PlaySubState::RECEIVE, in, out);
     }
     else if (kick_decision.ball_available && !in_kick_motion && play_sub_state_ != PlaySubState::RECEIVE &&
-             !kick_decision.is_kicker && !receive_timed_out_)
+             !kick_decision.is_kicker && !receive_timed_out_ && pass_count_ > 0)
     {
         change_play_sub_state(PlaySubState::SUPPORT, in, out);
         return;
