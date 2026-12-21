@@ -311,14 +311,15 @@ bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_sho
 
 void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 {
-    const bool valid_ball = in.is_vision_fresh && in.ball_detected;
+    const bool ball_detected = in.ball_detected;
+    const bool fresh_ball_observation = in.is_vision_fresh && ball_detected;
     const double ball_dist = std::hypot(in.ball_rel_x, in.ball_rel_y);
     const bool has_valid_rel_ball =
         std::isfinite(in.ball_rel_x) && std::isfinite(in.ball_rel_y) && std::isfinite(ball_dist) && ball_dist > 1e-4;
-    const bool valid_ball_position = valid_ball && has_valid_rel_ball;
+    const bool valid_ball_position = fresh_ball_observation && has_valid_rel_ball;
     KickCoordinationInput kick_input;
     kick_input.robot_id = in.robot_id;
-    kick_input.ball_detected = valid_ball;
+    kick_input.ball_detected = ball_detected;
     kick_input.ball_x = in.ball_global_x;
     kick_input.ball_y = in.ball_global_y;
     kick_input.robot_x = in.robot_global_x;
@@ -418,7 +419,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 
     const bool can_track_ball =
         (kick_decision.ball_available && kick_decision.is_kicker) || play_sub_state_ == PlaySubState::RECEIVE;
-    const bool valid_ball_for_navigation = valid_ball && can_track_ball;
+    const bool valid_ball_for_navigation = ball_detected && can_track_ball;
     const bool valid_ball_for_tracking = valid_ball_position && can_track_ball;
     if (valid_ball_for_navigation)
     {
@@ -557,7 +558,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     switch (play_sub_state_)
     {
     case PlaySubState::SEARCH:
-        if (kick_decision.ball_available && kick_decision.is_kicker && !valid_ball)
+        if (kick_decision.ball_available && kick_decision.is_kicker && !ball_detected)
         {
             change_play_sub_state(PlaySubState::APPROACH, in, out);
             set_approach_command();
