@@ -74,7 +74,7 @@ class VisionAlignment
     double max_vx_{40.0};
     double max_vy_{40.0};
     double max_vyaw_{5.0};
-    double max_translation_change_per_second_{10.0};
+    double max_translation_change_per_second_{20.0};
     double last_vx_{0.0};
     double last_vy_{0.0};
     double last_update_seconds_{0.0};
