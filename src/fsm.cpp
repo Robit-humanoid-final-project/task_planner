@@ -26,6 +26,7 @@ TaskFsm::TaskFsm(const FsmParams &params) : params_(params)
 {
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
         !std::isfinite(params_.pass_receive_timeout) || params_.pass_receive_timeout < 0.0 ||
+        !std::isfinite(params_.first_pass_goal_clearance) || params_.first_pass_goal_clearance < 0.0 ||
         !std::isfinite(params_.opponent_goal_x) || !std::isfinite(params_.opponent_goal_y) ||
         !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) || params_.field_length <= 0.0 ||
         params_.field_width <= 0.0 || !std::isfinite(params_.pass_obstacle_clearance) ||
@@ -122,6 +123,7 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
     pass_wait_started_at_ = -1.0;
     receive_timed_out_ = false;
     receive_target_frozen_ = false;
+    receive_ball_confirmed_ = false;
 
     switch (main_state_)
     {
@@ -261,6 +263,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.send_nav = true;
         out.nav.enable = false;
         receive_target_frozen_ = false;
+        receive_ball_confirmed_ = false;
         break;
 
     case PlaySubState::PASS_WAIT:
@@ -348,6 +351,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     kick_input.teammate_robot_theta = in.teammate_global_theta;
     kick_input.opponent_goal_x = params_.opponent_goal_x;
     kick_input.opponent_goal_y = params_.opponent_goal_y;
+    kick_input.first_pass_goal_clearance = params_.first_pass_goal_clearance;
     kick_input.field_length = params_.field_length;
     kick_input.field_width = params_.field_width;
     kick_input.obstacle_clearance = params_.pass_obstacle_clearance;
@@ -499,6 +503,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 
     if (play_sub_state_ == PlaySubState::SUPPORT)
     {
+        const bool became_kicker = kick_decision.ball_available && kick_decision.is_kicker && pass_count_ > 0;
         const bool teammate_needs_receiver = kick_decision.ball_available && !kick_decision.is_kicker &&
                                              kick_decision.receive_target_valid && pass_count_ == 0 &&
                                              in.teammate_pass_count == 0;
@@ -507,7 +512,11 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             in.teammate_sub_state == static_cast<int>(PlaySubState::SEARCH) &&
             (kick_decision.is_kicker || pass_count_ > in.teammate_pass_count);
 
-        if (teammate_needs_receiver)
+        if (became_kicker)
+        {
+            change_play_sub_state(PlaySubState::SEARCH, in, out);
+        }
+        else if (teammate_needs_receiver)
         {
             change_play_sub_state(PlaySubState::RECEIVE, in, out);
         }
@@ -748,6 +757,13 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         break;
 
     case PlaySubState::RECEIVE: {
+        const bool teammate_is_passing =
+            teammate_is_playing && (in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_KICK) ||
+                                    in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_WAIT));
+        if (teammate_is_passing && valid_ball_position && ball_dist <= params_.d_enter)
+        {
+            receive_ball_confirmed_ = true;
+        }
         const bool pass_complete =
             teammate_is_playing && in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_WAIT);
         if (pass_complete && receive_wait_started_at_ < 0.0)
@@ -755,9 +771,10 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             receive_wait_started_at_ = in.now_seconds;
         }
 
-        if (pass_complete && valid_ball_position && ball_dist <= params_.d_enter)
+        if (pass_complete && receive_ball_confirmed_)
         {
             pass_count_ = std::max(pass_count_ + 1, in.teammate_pass_count + 1);
+            receive_ball_confirmed_ = false;
             receive_wait_started_at_ = -1.0;
             receive_timed_out_ = false;
             receive_target_frozen_ = false;
@@ -776,6 +793,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         if (receive_timed_out)
         {
             pass_count_ = 0;
+            receive_ball_confirmed_ = false;
             receive_wait_started_at_ = -1.0;
             receive_timed_out_ = true;
             receive_target_frozen_ = false;

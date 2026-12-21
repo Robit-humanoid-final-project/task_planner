@@ -45,6 +45,7 @@ struct FsmParams
     int min_align_frames = 5;
     double pass_kick_distance = 1.5;   // m
     double pass_receive_timeout = 3.0; // s
+    double first_pass_goal_clearance = 1.0; // m
     double opponent_goal_x = 4.5;
     double opponent_goal_y = 0.0;
     double field_length = 9.0;
@@ -204,6 +205,7 @@ class TaskFsm
     double pass_wait_started_at_{-1.0};
     bool receive_timed_out_{false};
     bool receive_target_frozen_{false};
+    bool receive_ball_confirmed_{false};
     double receive_target_x_{0.0};
     double receive_target_y_{0.0};
     double receive_origin_x_{0.0};

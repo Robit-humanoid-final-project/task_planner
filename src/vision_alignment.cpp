@@ -30,6 +30,7 @@ void VisionAlignment::reset()
     selected_foot_ = KickFoot::NONE;
     last_vx_ = 0.0;
     last_vy_ = 0.0;
+    last_vyaw_ = 0.0;
     last_update_seconds_ = 0.0;
     has_last_update_ = false;
     // 추후 D항(미분)이나 저역통과필터(LPF) 추가 시 여기서 내부 상태 초기화
@@ -109,9 +110,17 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
         out.vx = last_vx_ + delta_vx * scale;
         out.vy = last_vy_ + delta_vy * scale;
     }
+    const double max_yaw_change = max_yaw_change_per_second_ * elapsed_seconds;
+    const double delta_vyaw = out.vyaw - last_vyaw_;
+    if (std::abs(delta_vyaw) > max_yaw_change)
+    {
+        out.vyaw = last_vyaw_ + std::copysign(max_yaw_change, delta_vyaw);
+    }
     last_vx_ = out.vx;
     last_vy_ = out.vy;
-    out.is_aligned = within_tolerance && std::abs(out.vx) <= 1e-6 && std::abs(out.vy) <= 1e-6;
+    last_vyaw_ = out.vyaw;
+    out.is_aligned = within_tolerance && std::abs(out.vx) <= 1e-6 && std::abs(out.vy) <= 1e-6 &&
+                     std::abs(out.vyaw) <= 1e-6;
 
     return out;
 }

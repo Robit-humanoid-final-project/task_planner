@@ -69,14 +69,16 @@ class VisionAlignment
     // Proportional
     double kp_x_{40.0};
     double kp_y_{40.0};
-    double kp_yaw_{20.0};
+    double kp_yaw_{8.0};
 
     double max_vx_{40.0};
     double max_vy_{40.0};
-    double max_vyaw_{5.0};
+    double max_vyaw_{1.0};
     double max_translation_change_per_second_{10.0};
+    double max_yaw_change_per_second_{4.0};
     double last_vx_{0.0};
     double last_vy_{0.0};
+    double last_vyaw_{0.0};
     double last_update_seconds_{0.0};
     bool has_last_update_{false};
 };

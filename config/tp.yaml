@@ -32,6 +32,7 @@
 
     pass_kick_distance: 1.0 # 실측 필요
     pass_receive_timeout: 3.0
+    first_pass_goal_clearance: 1.15
     opponent_goal_x: 4.5
     opponent_goal_y: 0.0
     field_length: 9.0
