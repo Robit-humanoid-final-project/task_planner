@@ -217,8 +217,8 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
                    in.ball_global_x,
                    in.ball_global_y,
                    target_theta,
+                   0.15f,
                    0.20f,
-                   0.25f,
                    /*forbid_right_half=*/false,
                    /*avoid_ball=*/false};
         break;
@@ -411,8 +411,8 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                    static_cast<float>(approach_x),
                    static_cast<float>(approach_y),
                    static_cast<float>(target_theta),
+                   0.15f,
                    0.20f,
-                   0.25f,
                    /*forbid_right_half=*/false,
                    /*avoid_ball=*/false};
     };
@@ -798,7 +798,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                        static_cast<float>(receive_x),
                        static_cast<float>(receive_y),
                        static_cast<float>(receive_theta),
-                       0.10f,
+                       0.15f,
                        0.20f,
                        /*forbid_right_half=*/false,
                        /*avoid_ball=*/false};
