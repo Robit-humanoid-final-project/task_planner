@@ -179,6 +179,7 @@ class TaskFsm
     void change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out);
     bool update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot);
     void handle_playing(const FsmInput &in, FsmOutput &out);
+    void limit_walk_command(FsmOutput &out, const FsmInput &in);
 
     FsmParams params_;
     KickCoordinator kick_coordinator_;
@@ -206,6 +207,11 @@ class TaskFsm
     bool receive_timed_out_{false};
     bool receive_target_frozen_{false};
     bool receive_ball_confirmed_{false};
+    double last_walk_vx_{0.0};
+    double last_walk_vy_{0.0};
+    double last_walk_vyaw_{0.0};
+    double last_walk_update_seconds_{0.0};
+    bool has_last_walk_update_{false};
     double receive_target_x_{0.0};
     double receive_target_y_{0.0};
     double receive_origin_x_{0.0};

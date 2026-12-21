@@ -13,6 +13,8 @@ namespace
 {
 
 constexpr int coordination_leader_robot_id = 1;
+constexpr double max_translation_change_per_second = 10.0;
+constexpr double max_yaw_change_per_second = 4.0;
 
 NavCmdOut ready_nav_command(const FsmParams &params, int robot_id)
 {
@@ -103,7 +105,60 @@ FsmOutput TaskFsm::update(const FsmInput &in)
         break;
     }
 
+    limit_walk_command(out, in);
     return out;
+}
+
+void TaskFsm::limit_walk_command(FsmOutput &out, const FsmInput &in)
+{
+    double elapsed_seconds = 0.0;
+    if (std::isfinite(in.now_seconds))
+    {
+        if (has_last_walk_update_)
+        {
+            const double elapsed = in.now_seconds - last_walk_update_seconds_;
+            if (std::isfinite(elapsed) && elapsed > 0.0)
+            {
+                elapsed_seconds = elapsed;
+            }
+        }
+        last_walk_update_seconds_ = in.now_seconds;
+        has_last_walk_update_ = true;
+    }
+
+    if (!out.send_walk && out.send_nav && !out.nav.enable)
+    {
+        out.send_walk = true;
+    }
+    if (!out.send_walk)
+    {
+        last_walk_vx_ = 0.0;
+        last_walk_vy_ = 0.0;
+        last_walk_vyaw_ = 0.0;
+        return;
+    }
+
+    const double delta_vx = out.vx - last_walk_vx_;
+    const double delta_vy = out.vy - last_walk_vy_;
+    const double delta_speed = std::hypot(delta_vx, delta_vy);
+    const double max_translation_change = max_translation_change_per_second * elapsed_seconds;
+    if (delta_speed > max_translation_change && delta_speed > 0.0)
+    {
+        const double scale = max_translation_change / delta_speed;
+        out.vx = last_walk_vx_ + delta_vx * scale;
+        out.vy = last_walk_vy_ + delta_vy * scale;
+    }
+
+    const double delta_vyaw = out.vyaw - last_walk_vyaw_;
+    const double max_yaw_change = max_yaw_change_per_second * elapsed_seconds;
+    if (std::abs(delta_vyaw) > max_yaw_change)
+    {
+        out.vyaw = last_walk_vyaw_ + std::copysign(max_yaw_change, delta_vyaw);
+    }
+
+    last_walk_vx_ = out.vx;
+    last_walk_vy_ = out.vy;
+    last_walk_vyaw_ = out.vyaw;
 }
 
 void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutput &out)
@@ -703,7 +758,8 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             out.vy = align_out.vy;
             out.vyaw = align_out.vyaw;
 
-            if (align_count_ >= params_.min_align_frames)
+            if (align_count_ >= params_.min_align_frames && std::abs(last_walk_vx_) <= 1e-6 &&
+                std::abs(last_walk_vy_) <= 1e-6 && std::abs(last_walk_vyaw_) <= 1e-6)
             {
                 if (pass_count_ == 0)
                 {
