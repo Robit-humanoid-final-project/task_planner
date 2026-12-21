@@ -6,7 +6,7 @@
 
 namespace task_planner
 {
-constexpr double kick_preparation_delay_seconds = 1.0;
+constexpr double kick_preparation_delay_seconds = 2.0;
 constexpr double kick_end_timeout_seconds = 5.0;
 
 namespace
