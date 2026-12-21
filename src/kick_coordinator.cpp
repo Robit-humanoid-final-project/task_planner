@@ -121,62 +121,93 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
     const bool teammate_available = in.teammate_data_fresh && in.teammate_playing;
     const bool local_ball_available = in.ball_detected;
     const bool teammate_ball_available = teammate_available && in.teammate_ball_detected;
+
+    if (last_pass_count_ < 0)
+    {
+        last_pass_count_ = in.pass_count;
+    }
+    else if (in.pass_count != last_pass_count_)
+    {
+        if (in.pass_count > last_pass_count_ && locked_kicker_id_ != 0)
+        {
+            const int pass_count_delta = in.pass_count - last_pass_count_;
+            if (pass_count_delta % 2 != 0)
+            {
+                if (locked_kicker_id_ == in.robot_id)
+                {
+                    locked_kicker_id_ = in.teammate_robot_id;
+                }
+                else if (locked_kicker_id_ == in.teammate_robot_id)
+                {
+                    locked_kicker_id_ = in.robot_id;
+                }
+                else
+                {
+                    locked_kicker_id_ = 0;
+                }
+            }
+        }
+        else
+        {
+            locked_kicker_id_ = 0;
+        }
+        last_pass_count_ = in.pass_count;
+    }
+
     if (!local_ball_available && !teammate_ball_available)
     {
         return out;
     }
 
-    out.ball_available = true;
-    // 공 좌표 추정
+    double estimated_ball_x = local_ball_available ? in.ball_x : in.teammate_ball_x;
+    double estimated_ball_y = local_ball_available ? in.ball_y : in.teammate_ball_y;
     if (local_ball_available && teammate_ball_available)
     {
-        out.kick_origin_x = (in.ball_x + in.teammate_ball_x) / 2.0;
-        out.kick_origin_y = (in.ball_y + in.teammate_ball_y) / 2.0;
-    }
-    else if (local_ball_available)
-    {
-        out.kick_origin_x = in.ball_x;
-        out.kick_origin_y = in.ball_y;
-    }
-    else
-    {
-        out.kick_origin_x = in.teammate_ball_x;
-        out.kick_origin_y = in.teammate_ball_y;
+        estimated_ball_x = (in.ball_x + in.teammate_ball_x) / 2.0;
+        estimated_ball_y = (in.ball_y + in.teammate_ball_y) / 2.0;
     }
 
-    // 로봇과 공 사이 거리를 비교하여 가까운 로봇이 kicker가 되도록 함
-    if (!teammate_available)
+    if (locked_kicker_id_ != in.robot_id && locked_kicker_id_ != in.teammate_robot_id)
     {
-        out.kicker_id = in.robot_id;
-    }
-    else
-    {
-        const double local_distance = std::hypot(out.kick_origin_x - in.robot_x, out.kick_origin_y - in.robot_y);
-        const double teammate_distance =
-            std::hypot(out.kick_origin_x - in.teammate_robot_x, out.kick_origin_y - in.teammate_robot_y);
-        const double distance_delta = local_distance - teammate_distance;
-        if (std::abs(distance_delta) <= 0.2) // 거리가 비슷한 경우 id가 낮은(1번) 로봇이 kicker
+        if (!teammate_available)
         {
-            out.kicker_id = std::min(in.robot_id, in.teammate_robot_id);
+            locked_kicker_id_ = in.robot_id;
         }
         else
         {
-            out.kicker_id = distance_delta < 0.0 ? in.robot_id : in.teammate_robot_id;
-        }
-
-        if (last_kicker_id_ == in.robot_id || last_kicker_id_ == in.teammate_robot_id)
-        {
-            const double previous_distance = last_kicker_id_ == in.robot_id ? local_distance : teammate_distance;
-            const double alternative_distance = last_kicker_id_ == in.robot_id ? teammate_distance : local_distance;
-            if (previous_distance - alternative_distance <= in.kicker_switch_hysteresis)
+            const double local_distance = std::hypot(estimated_ball_x - in.robot_x, estimated_ball_y - in.robot_y);
+            const double teammate_distance =
+                std::hypot(estimated_ball_x - in.teammate_robot_x, estimated_ball_y - in.teammate_robot_y);
+            if (std::abs(local_distance - teammate_distance) <= 0.2)
             {
-                out.kicker_id = last_kicker_id_;
+                locked_kicker_id_ = std::min(in.robot_id, in.teammate_robot_id);
+            }
+            else
+            {
+                locked_kicker_id_ = local_distance < teammate_distance ? in.robot_id : in.teammate_robot_id;
             }
         }
     }
 
-    last_kicker_id_ = out.kicker_id;
+    out.ball_available = true;
+    out.kicker_id = locked_kicker_id_;
     out.is_kicker = in.robot_id == out.kicker_id;
+    if (out.kicker_id == in.robot_id && local_ball_available)
+    {
+        out.kick_origin_x = in.ball_x;
+        out.kick_origin_y = in.ball_y;
+    }
+    else if (out.kicker_id == in.teammate_robot_id && teammate_ball_available)
+    {
+        out.kick_origin_x = in.teammate_ball_x;
+        out.kick_origin_y = in.teammate_ball_y;
+    }
+    else
+    {
+        out.kick_origin_x = estimated_ball_x;
+        out.kick_origin_y = estimated_ball_y;
+    }
+
     if (teammate_available)
     {
         const double receiver_x = out.is_kicker ? in.teammate_robot_x : in.robot_x;

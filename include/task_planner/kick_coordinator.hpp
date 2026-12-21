@@ -14,6 +14,7 @@ struct FieldPoint
 struct KickCoordinationInput
 {
     int robot_id{1};
+    int pass_count{0};
     bool ball_detected{false};
     double ball_x{0.0};
     double ball_y{0.0};
@@ -36,7 +37,6 @@ struct KickCoordinationInput
     double field_length{9.0};
     double field_width{6.0};
     double obstacle_clearance{0.25};
-    double kicker_switch_hysteresis{0.4};
     double approach_standoff{0.30};
     std::vector<FieldPoint> obstacles;
 };
@@ -59,13 +59,15 @@ class KickCoordinator
   public:
     void reset()
     {
-        last_kicker_id_ = 0;
+        locked_kicker_id_ = 0;
+        last_pass_count_ = -1;
     }
 
     KickDecision decide(const KickCoordinationInput &in, double kick_distance);
 
   private:
-    int last_kicker_id_{0};
+    int locked_kicker_id_{0};
+    int last_pass_count_{-1};
 };
 
 } // namespace task_planner
