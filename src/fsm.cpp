@@ -457,37 +457,50 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 
     if (play_sub_state_ == PlaySubState::PASS_WAIT)
     {
-        if (backup_coordinator)
+        if (pass_count_ == 0)
         {
-            if (in.teammate_main_state == static_cast<int>(MainState::INITIAL))
+            pass_wait_started_at_ = -1.0;
+            change_play_sub_state(PlaySubState::SEARCH, in, out);
+        }
+        else
+        {
+            if (backup_coordinator)
+            {
+                if (in.teammate_main_state == static_cast<int>(MainState::INITIAL))
+                {
+                    pass_count_ = 0;
+                }
+                pass_wait_started_at_ = -1.0;
+                change_play_sub_state(PlaySubState::SEARCH, in, out);
+                return;
+            }
+
+            const bool receiver_started_attack = teammate_data_usable && in.teammate_pass_count >= pass_count_ &&
+                                                 in.teammate_pass_count > 0 &&
+                                                 in.teammate_sub_state != static_cast<int>(PlaySubState::RECEIVE);
+            const bool receiver_aborted = teammate_data_usable &&
+                                          in.teammate_sub_state != static_cast<int>(PlaySubState::RECEIVE) &&
+                                          in.teammate_pass_count == 0;
+            const bool timed_out =
+                pass_wait_started_at_ >= 0.0 && in.now_seconds - pass_wait_started_at_ >= params_.pass_receive_timeout;
+
+            if (receiver_started_attack)
+            {
+                change_play_sub_state(PlaySubState::SUPPORT, in, out);
+            }
+            else if (receiver_aborted || timed_out)
             {
                 pass_count_ = 0;
+                pass_wait_started_at_ = -1.0;
+                change_play_sub_state(PlaySubState::SEARCH, in, out);
             }
-            pass_wait_started_at_ = -1.0;
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
             return;
         }
+    }
 
-        const bool receiver_started_attack = teammate_data_usable && in.teammate_pass_count >= pass_count_ &&
-                                             in.teammate_pass_count > 0 &&
-                                             in.teammate_sub_state != static_cast<int>(PlaySubState::RECEIVE);
-        const bool receiver_aborted = teammate_data_usable &&
-                                      in.teammate_sub_state != static_cast<int>(PlaySubState::RECEIVE) &&
-                                      in.teammate_pass_count == 0;
-        const bool timed_out =
-            pass_wait_started_at_ >= 0.0 && in.now_seconds - pass_wait_started_at_ >= params_.pass_receive_timeout;
-
-        if (receiver_started_attack)
-        {
-            change_play_sub_state(PlaySubState::SUPPORT, in, out);
-        }
-        else if (receiver_aborted || timed_out)
-        {
-            pass_count_ = 0;
-            pass_wait_started_at_ = -1.0;
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-        }
-        return;
+    if (play_sub_state_ == PlaySubState::SUPPORT && pass_count_ == 0)
+    {
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
     }
 
     if (play_sub_state_ == PlaySubState::SUPPORT)
@@ -817,11 +830,9 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                 const double ball_dy = sin_theta * in.ball_rel_x + cos_theta * in.ball_rel_y;
                 const double heading = std::atan2(ball_dy, ball_dx);
                 const double target_x =
-                    in.robot_global_x + ball_dx -
-                    params_.pass_approach_standoff * std::cos(heading);
+                    in.robot_global_x + ball_dx - params_.pass_approach_standoff * std::cos(heading);
                 const double target_y =
-                    in.robot_global_y + ball_dy -
-                    params_.pass_approach_standoff * std::sin(heading);
+                    in.robot_global_y + ball_dy - params_.pass_approach_standoff * std::sin(heading);
                 out.send_nav = true;
                 out.nav = {true,
                            static_cast<float>(target_x),
