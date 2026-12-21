@@ -659,6 +659,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         AlignInput align_in;
         align_in.ball_x = in.ball_rel_x;
         align_in.ball_y = in.ball_rel_y;
+        align_in.now_seconds = in.now_seconds;
         if (pass_count_ == 0 && !kick_decision.receive_target_valid && !params_.single_robot_mode)
         {
             out.send_walk = true;
@@ -680,9 +681,9 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             align_count_++;
             active_kick_foot_ = align_out.foot;
             out.send_walk = true;
-            out.vx = 0.0;
-            out.vy = 0.0;
-            out.vyaw = 0.0;
+            out.vx = align_out.vx;
+            out.vy = align_out.vy;
+            out.vyaw = align_out.vyaw;
 
             if (align_count_ >= params_.min_align_frames)
             {
