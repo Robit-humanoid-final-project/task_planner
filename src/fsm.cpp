@@ -29,8 +29,7 @@ TaskFsm::TaskFsm(const FsmParams &params) : params_(params)
         !std::isfinite(params_.opponent_goal_x) || !std::isfinite(params_.opponent_goal_y) ||
         !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) || params_.field_length <= 0.0 ||
         params_.field_width <= 0.0 || !std::isfinite(params_.pass_obstacle_clearance) ||
-        params_.pass_obstacle_clearance < 0.0 || !std::isfinite(params_.pass_receiver_max_distance) ||
-        params_.pass_receiver_max_distance < 0.0 || !std::isfinite(params_.pass_kicker_switch_hysteresis) ||
+        params_.pass_obstacle_clearance < 0.0 || !std::isfinite(params_.pass_kicker_switch_hysteresis) ||
         params_.pass_kicker_switch_hysteresis < 0.0 || !std::isfinite(params_.pass_approach_standoff) ||
         params_.pass_approach_standoff < 0.0)
     {
@@ -347,7 +346,6 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     kick_input.field_length = params_.field_length;
     kick_input.field_width = params_.field_width;
     kick_input.obstacle_clearance = params_.pass_obstacle_clearance;
-    kick_input.max_receiver_distance = params_.pass_receiver_max_distance;
     kick_input.kicker_switch_hysteresis = params_.pass_kicker_switch_hysteresis;
     kick_input.approach_standoff = params_.pass_approach_standoff;
     kick_input.obstacles = in.obstacles;
@@ -819,20 +817,44 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         }
         else
         {
-            const double ball_distance = std::hypot(in.ball_rel_x, in.ball_rel_y);
-            if (kick_decision.ball_available && valid_ball_position && valid_global_robot_pose && pass_count_ == 0 &&
-                ball_distance > params_.pass_approach_standoff)
+            double fallback_ball_x = 0.0;
+            double fallback_ball_y = 0.0;
+            bool fallback_ball_valid = false;
+            if (valid_ball_position)
             {
                 const double robot_theta = in.robot_global_theta;
                 const double cos_theta = std::cos(robot_theta);
                 const double sin_theta = std::sin(robot_theta);
                 const double ball_dx = cos_theta * in.ball_rel_x - sin_theta * in.ball_rel_y;
                 const double ball_dy = sin_theta * in.ball_rel_x + cos_theta * in.ball_rel_y;
+                fallback_ball_x = in.robot_global_x + ball_dx;
+                fallback_ball_y = in.robot_global_y + ball_dy;
+                fallback_ball_valid = std::isfinite(fallback_ball_x) && std::isfinite(fallback_ball_y);
+            }
+            else if (kick_decision.ball_available && std::isfinite(kick_decision.kick_origin_x) &&
+                     std::isfinite(kick_decision.kick_origin_y))
+            {
+                fallback_ball_x = kick_decision.kick_origin_x;
+                fallback_ball_y = kick_decision.kick_origin_y;
+                fallback_ball_valid = true;
+            }
+            else if (teammate_data_usable && in.teammate_ball_detected &&
+                     std::isfinite(in.teammate_ball_global_x) && std::isfinite(in.teammate_ball_global_y))
+            {
+                fallback_ball_x = in.teammate_ball_global_x;
+                fallback_ball_y = in.teammate_ball_global_y;
+                fallback_ball_valid = true;
+            }
+
+            const double ball_dx = fallback_ball_x - in.robot_global_x;
+            const double ball_dy = fallback_ball_y - in.robot_global_y;
+            const double ball_distance = std::hypot(ball_dx, ball_dy);
+            if (fallback_ball_valid && valid_global_robot_pose && pass_count_ == 0 &&
+                ball_distance > params_.pass_approach_standoff)
+            {
                 const double heading = std::atan2(ball_dy, ball_dx);
-                const double target_x =
-                    in.robot_global_x + ball_dx - params_.pass_approach_standoff * std::cos(heading);
-                const double target_y =
-                    in.robot_global_y + ball_dy - params_.pass_approach_standoff * std::sin(heading);
+                const double target_x = fallback_ball_x - params_.pass_approach_standoff * std::cos(heading);
+                const double target_y = fallback_ball_y - params_.pass_approach_standoff * std::sin(heading);
                 out.send_nav = true;
                 out.nav = {true,
                            static_cast<float>(target_x),

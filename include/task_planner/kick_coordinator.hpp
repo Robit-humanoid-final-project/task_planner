@@ -36,7 +36,6 @@ struct KickCoordinationInput
     double field_length{9.0};
     double field_width{6.0};
     double obstacle_clearance{0.25};
-    double max_receiver_distance{3.0};
     double kicker_switch_hysteresis{0.4};
     double approach_standoff{0.30};
     std::vector<FieldPoint> obstacles;

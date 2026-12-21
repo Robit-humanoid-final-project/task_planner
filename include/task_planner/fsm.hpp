@@ -50,7 +50,6 @@ struct FsmParams
     double field_length = 9.0;
     double field_width = 6.0;
     double pass_obstacle_clearance = 0.25;
-    double pass_receiver_max_distance = 3.0;
     double pass_kicker_switch_hysteresis = 0.4;
     double pass_approach_standoff = 0.30;
     bool single_robot_mode = false;

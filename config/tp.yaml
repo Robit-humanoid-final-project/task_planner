@@ -37,6 +37,5 @@
     field_length: 9.0
     field_width: 6.0
     pass_obstacle_clearance: 0.25
-    pass_receiver_max_distance: 3.0
     pass_kicker_switch_hysteresis: 0.4
     pass_approach_standoff: 0.30

@@ -48,7 +48,6 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.field_length = declare_parameter<double>("field_length", 9.0);
     fsm_params.field_width = declare_parameter<double>("field_width", 6.0);
     fsm_params.pass_obstacle_clearance = declare_parameter<double>("pass_obstacle_clearance", 0.25);
-    fsm_params.pass_receiver_max_distance = declare_parameter<double>("pass_receiver_max_distance", 3.0);
     fsm_params.pass_kicker_switch_hysteresis = declare_parameter<double>("pass_kicker_switch_hysteresis", 0.4);
     fsm_params.pass_approach_standoff = declare_parameter<double>("pass_approach_standoff", 0.30);
     fsm_ = TaskFsm(fsm_params);
@@ -245,6 +244,28 @@ void TaskPlanner::control_loop()
     input_.teammate_data_fresh = has_teammate_pose_ && now - last_teammate_data_time_ <= std::chrono::seconds(1);
 
     const FsmOutput out = fsm_.update(input_);
+    if (out.coordination_valid && !out.receive_target_valid)
+    {
+        RCLCPP_WARN_THROTTLE(
+            this->get_logger(), *this->get_clock(), 3000,
+            "No receive target: teammate_fresh=%d teammate_main=%d vision_fresh=%d ball_detected=%d "
+            "teammate_ball_detected=%d robot=(%.2f,%.2f) teammate=(%.2f,%.2f) origin=(%.2f,%.2f) obstacles=%zu",
+            input_.teammate_data_fresh, input_.teammate_main_state, input_.is_vision_fresh, input_.ball_detected,
+            input_.teammate_ball_detected, input_.robot_global_x, input_.robot_global_y,
+            input_.teammate_robot_global_x, input_.teammate_robot_global_y, out.kick_origin_x, out.kick_origin_y,
+            input_.obstacles.size());
+    }
+    if (fsm_.play_sub_state() == PlaySubState::RECEIVE && out.send_nav && !out.nav.enable)
+    {
+        RCLCPP_WARN_THROTTLE(
+            this->get_logger(), *this->get_clock(), 3000,
+            "RECEIVE stopped: vision_fresh=%d ball_detected=%d teammate_fresh=%d coordination_valid=%d "
+            "receive_target_valid=%d teammate_ball_detected=%d robot=(%.2f,%.2f) origin=(%.2f,%.2f)",
+            input_.is_vision_fresh, input_.ball_detected, input_.teammate_data_fresh,
+            input_.teammate_coordination_valid, input_.teammate_receive_target_valid, input_.teammate_ball_detected,
+            input_.robot_global_x, input_.robot_global_y, input_.teammate_kick_origin_x,
+            input_.teammate_kick_origin_y);
+    }
     if (has_world_model_)
     {
         teamData team_data;
