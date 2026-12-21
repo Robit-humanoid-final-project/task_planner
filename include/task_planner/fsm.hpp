@@ -43,9 +43,11 @@ struct FsmParams
     int min_detect_frames = 3;
     int max_lost_frames = 15;
     int min_align_frames = 5;
-    double pass_kick_distance = 1.5;   // m
+    double pass_kick_distance = 1.3;   // m
+    double pass_receiver_front_offset = 0.2; // m
+    double pass_receiver_lane_offset = 0.2;  // m
     double pass_receive_timeout = 3.0; // s
-    double first_pass_goal_clearance = 1.0; // m
+    double first_pass_goal_clearance = 1.3; // m
     double opponent_goal_x = 4.5;
     double opponent_goal_y = 0.0;
     double field_length = 9.0;
@@ -214,8 +216,6 @@ class TaskFsm
     bool has_last_walk_update_{false};
     double receive_target_x_{0.0};
     double receive_target_y_{0.0};
-    double receive_origin_x_{0.0};
-    double receive_origin_y_{0.0};
 };
 
 } // namespace task_planner

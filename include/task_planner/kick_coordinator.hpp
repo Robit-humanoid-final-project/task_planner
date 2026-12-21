@@ -34,7 +34,9 @@ struct KickCoordinationInput
 
     double opponent_goal_x{4.5};
     double opponent_goal_y{0.0};
-    double first_pass_goal_clearance{1.0};
+    double first_pass_goal_clearance{1.3};
+    double receiver_front_offset{0.2};
+    double receiver_lane_offset{0.2};
     double field_length{9.0};
     double field_width{6.0};
     double obstacle_clearance{0.25};

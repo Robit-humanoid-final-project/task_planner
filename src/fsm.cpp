@@ -29,6 +29,8 @@ TaskFsm::TaskFsm(const FsmParams &params) : params_(params)
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
         !std::isfinite(params_.pass_receive_timeout) || params_.pass_receive_timeout < 0.0 ||
         !std::isfinite(params_.first_pass_goal_clearance) || params_.first_pass_goal_clearance < 0.0 ||
+        !std::isfinite(params_.pass_receiver_front_offset) || params_.pass_receiver_front_offset < 0.0 ||
+        !std::isfinite(params_.pass_receiver_lane_offset) || params_.pass_receiver_lane_offset < 0.0 ||
         !std::isfinite(params_.opponent_goal_x) || !std::isfinite(params_.opponent_goal_y) ||
         !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) || params_.field_length <= 0.0 ||
         params_.field_width <= 0.0 || !std::isfinite(params_.pass_obstacle_clearance) ||
@@ -407,6 +409,8 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     kick_input.opponent_goal_x = params_.opponent_goal_x;
     kick_input.opponent_goal_y = params_.opponent_goal_y;
     kick_input.first_pass_goal_clearance = params_.first_pass_goal_clearance;
+    kick_input.receiver_front_offset = params_.pass_receiver_front_offset;
+    kick_input.receiver_lane_offset = params_.pass_receiver_lane_offset;
     kick_input.field_length = params_.field_length;
     kick_input.field_width = params_.field_width;
     kick_input.obstacle_clearance = params_.pass_obstacle_clearance;
@@ -867,17 +871,14 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         {
             receive_target_x_ = kick_decision.receive_x;
             receive_target_y_ = kick_decision.receive_y;
-            receive_origin_x_ = kick_decision.kick_origin_x;
-            receive_origin_y_ = kick_decision.kick_origin_y;
             receive_target_frozen_ = true;
         }
         const bool use_frozen_target = teammate_is_passing && receive_target_frozen_;
         const bool receive_target_valid = use_frozen_target || kick_decision.receive_target_valid;
         const double receive_x = use_frozen_target ? receive_target_x_ : kick_decision.receive_x;
         const double receive_y = use_frozen_target ? receive_target_y_ : kick_decision.receive_y;
-        const double origin_x = use_frozen_target ? receive_origin_x_ : kick_decision.kick_origin_x;
-        const double origin_y = use_frozen_target ? receive_origin_y_ : kick_decision.kick_origin_y;
-        const double receive_theta = std::atan2(origin_y - receive_y, origin_x - receive_x);
+        const double receive_theta =
+            std::atan2(params_.opponent_goal_y - receive_y, params_.opponent_goal_x - receive_x);
         if (receive_target_valid)
         {
             out.send_nav = true;

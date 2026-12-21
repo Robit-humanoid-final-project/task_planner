@@ -41,9 +41,11 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.ready_target_robot2.y = static_cast<float>(declare_parameter<double>("ready_target_robot2_y", -1.0));
     fsm_params.ready_target_robot2.theta =
         static_cast<float>(declare_parameter<double>("ready_target_robot2_theta", 0.0));
-    fsm_params.pass_kick_distance = declare_parameter<double>("pass_kick_distance", 1.5);
+    fsm_params.pass_kick_distance = declare_parameter<double>("pass_kick_distance", 1.3);
+    fsm_params.pass_receiver_front_offset = declare_parameter<double>("pass_receiver_front_offset", 0.2);
+    fsm_params.pass_receiver_lane_offset = declare_parameter<double>("pass_receiver_lane_offset", 0.2);
     fsm_params.pass_receive_timeout = declare_parameter<double>("pass_receive_timeout", 3.0);
-    fsm_params.first_pass_goal_clearance = declare_parameter<double>("first_pass_goal_clearance", 1.0);
+    fsm_params.first_pass_goal_clearance = declare_parameter<double>("first_pass_goal_clearance", 1.3);
     fsm_params.opponent_goal_x = declare_parameter<double>("opponent_goal_x", 4.5);
     fsm_params.opponent_goal_y = declare_parameter<double>("opponent_goal_y", 0.0);
     fsm_params.field_length = declare_parameter<double>("field_length", 9.0);

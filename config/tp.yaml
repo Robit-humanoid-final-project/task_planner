@@ -30,9 +30,11 @@
 
     single_robot_mode: false # 단독 테스트 시 true
 
-    pass_kick_distance: 1.0 # 실측 필요
+    pass_kick_distance: 1.0 # 공 도착점까지 거리(m)
+    pass_receiver_front_offset: 0.2 # 공 도착점을 리시버 앞에 두기 위한 거리(m)
+    pass_receiver_lane_offset: 0.2 # 리시버가 패스 경로를 비켜서는 거리(m)
     pass_receive_timeout: 3.0
-    first_pass_goal_clearance: 1.15
+    first_pass_goal_clearance: 1.3
     opponent_goal_x: 4.5
     opponent_goal_y: 0.0
     field_length: 9.0
