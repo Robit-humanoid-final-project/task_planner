@@ -98,6 +98,7 @@ void TaskPlanner::control_data_callback(const controlData::SharedPtr msg)
 {
     state = msg->state;
     input_.gc_state = msg->state;
+    input_.gc_penalty = static_cast<int>(msg->penalty);
 }
 void TaskPlanner::navigation_feedback_callback(const navFeedback::SharedPtr msg)
 {
@@ -303,15 +304,15 @@ void TaskPlanner::control_loop()
     {
         RCLCPP_INFO(this->get_logger(), "경기 시작 전 초기 대기");
     }
-    if (out.entered_penalty_initial)
+    if (out.entered_penalty_obstacle)
     {
         RCLCPP_WARN(this->get_logger(), "장애물 접촉: 세팅 위치로 이동(30초), pass count 리셋");
     }
-    if (out.entered_penalty_ready)
+    if (out.entered_penalty_out)
     {
         RCLCPP_WARN(this->get_logger(), "필드 이탈: 세팅 위치로 이동(30초)");
     }
-    if (out.entered_penalty_set)
+    if (out.entered_penalty_fallen)
     {
         RCLCPP_WARN(this->get_logger(), "넘어짐: 현재 위치 10초 대기");
     }

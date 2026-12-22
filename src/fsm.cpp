@@ -50,6 +50,31 @@ FsmOutput TaskFsm::update(const FsmInput &in)
         change_main_state(static_cast<MainState>(in.gc_state), in, out);
     }
 
+    current_penalty_ = in.gc_penalty;
+    if (main_state_ == MainState::SET && has_game_started_ && current_penalty_ != previous_penalty_)
+    {
+        switch (current_penalty_)
+        {
+        case 1:
+            out.entered_penalty_obstacle = true;
+            pass_count_ = 0;
+            break;
+        case 2:
+            out.entered_penalty_out = true;
+            break;
+        case 3:
+            out.entered_penalty_fallen = true;
+            break;
+        default:
+            break;
+        }
+        previous_penalty_ = current_penalty_;
+    }
+    else
+    {
+        previous_penalty_ = current_penalty_;
+    }
+
     switch (main_state_)
     {
     case MainState::INITIAL:
@@ -197,16 +222,11 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
         {
             out.entered_first_initial = true;
         }
-        else
-        {
-            out.entered_penalty_initial = true;
-        }
         break;
 
     case MainState::READY:
         if (has_game_started_)
         {
-            out.entered_penalty_ready = true;
             out.send_nav = true;
             out.nav.enable = false;
             out.send_walk = true;
@@ -221,10 +241,6 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
         break;
 
     case MainState::SET:
-        if (has_game_started_)
-        {
-            out.entered_penalty_set = true;
-        }
         out.send_nav = true;
         out.nav.enable = false;
         out.send_walk = true;

@@ -14,7 +14,7 @@ enum class MainState : int
     READY = 1,
     SET = 2,
     PLAYING = 3,
-    FINISHED = 4
+    FINISHED = 4,
 };
 
 enum class PlaySubState : int
@@ -43,11 +43,11 @@ struct FsmParams
     int min_detect_frames = 3;
     int max_lost_frames = 15;
     int min_align_frames = 5;
-    double pass_kick_distance = 1.3;   // m
+    double pass_kick_distance = 1.3;         // m
     double pass_receiver_front_offset = 0.2; // m
     double pass_receiver_lane_offset = 0.2;  // m
-    double pass_receive_timeout = 3.0; // s
-    double first_pass_goal_clearance = 1.3; // m
+    double pass_receive_timeout = 3.0;       // s
+    double first_pass_goal_clearance = 1.3;  // m
     double opponent_goal_x = 4.5;
     double opponent_goal_y = 0.0;
     double field_length = 9.0;
@@ -63,6 +63,7 @@ struct FsmParams
 struct FsmInput
 {
     int gc_state = 0; // INITIAL: 0, READY: 1, SET: 2, PLAYING: 3, FINISHED: 4
+    int gc_penalty = 0; // 0: NONE, 1: obstacle contact, 2: leaving field, 3: fallen
     bool nav_arrived = false;
     bool motion_done = false;
 
@@ -145,9 +146,9 @@ struct FsmOutput
     // 상태 전이 이벤트 플래그 (로깅/디버깅용)
     bool kick_end_timed_out = false;
     bool entered_first_initial = false;
-    bool entered_penalty_initial = false;
-    bool entered_penalty_ready = false;
-    bool entered_penalty_set = false;
+    bool entered_penalty_obstacle = false;
+    bool entered_penalty_out = false;
+    bool entered_penalty_fallen = false;
 };
 
 class TaskFsm
@@ -173,7 +174,8 @@ class TaskFsm
     bool penalty_active() const
     {
         return has_game_started_ &&
-               (main_state_ == MainState::INITIAL || main_state_ == MainState::READY || main_state_ == MainState::SET);
+               main_state_ == MainState::SET &&
+               current_penalty_ != 0;
     }
 
   private:
@@ -191,6 +193,8 @@ class TaskFsm
     PlaySubState play_sub_state_{PlaySubState::SEARCH};
 
     bool has_game_started_{false};
+    int current_penalty_{0};
+    int previous_penalty_{0};
     int pass_count_{0};
     KickFoot active_kick_foot_{KickFoot::RIGHT};
 
