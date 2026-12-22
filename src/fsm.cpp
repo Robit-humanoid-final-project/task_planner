@@ -397,8 +397,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     const bool teammate_data_usable = !params_.single_robot_mode && in.teammate_data_fresh;
     const bool teammate_is_playing =
         teammate_data_usable && in.teammate_main_state == static_cast<int>(MainState::PLAYING);
-    const int coordinated_pass_count =
-        std::max(pass_count_, teammate_data_usable ? in.teammate_pass_count : 0);
+    const int coordinated_pass_count = std::max(pass_count_, teammate_data_usable ? in.teammate_pass_count : 0);
     const bool valid_global_robot_pose = in.is_vision_fresh && std::isfinite(in.robot_global_x) &&
                                          std::isfinite(in.robot_global_y) && std::isfinite(in.robot_global_theta);
     KickCoordinationInput kick_input;
@@ -582,10 +581,9 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         const bool teammate_needs_receiver = kick_decision.ball_available && !kick_decision.is_kicker &&
                                              kick_decision.receive_target_valid && pass_count_ == 0 &&
                                              in.teammate_pass_count == 0;
-        const bool teammate_ready_for_new_play =
-            teammate_is_playing && in.teammate_pass_count == 0 &&
-            in.teammate_sub_state == static_cast<int>(PlaySubState::SEARCH) &&
-            (kick_decision.is_kicker || pass_count_ > in.teammate_pass_count);
+        const bool teammate_ready_for_new_play = teammate_is_playing && in.teammate_pass_count == 0 &&
+                                                 in.teammate_sub_state == static_cast<int>(PlaySubState::SEARCH) &&
+                                                 (kick_decision.is_kicker || pass_count_ > in.teammate_pass_count);
 
         if (became_kicker)
         {
@@ -784,8 +782,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                 if (pass_count_ == 0)
                 {
                     if (params_.single_robot_mode ||
-                        (teammate_is_playing &&
-                         in.teammate_sub_state == static_cast<int>(PlaySubState::RECEIVE)))
+                        (teammate_is_playing && in.teammate_sub_state == static_cast<int>(PlaySubState::RECEIVE)))
                     {
                         change_play_sub_state(PlaySubState::PASS_KICK, in, out);
                     }
@@ -827,7 +824,6 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     case PlaySubState::SHOOT_KICK:
         if (update_kick_motion(in, out, true))
         {
-            pass_count_ = 0;
             change_play_sub_state(PlaySubState::SEARCH, in, out);
         }
         break;
@@ -836,7 +832,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         const bool teammate_is_passing =
             teammate_is_playing && (in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_KICK) ||
                                     in.teammate_sub_state == static_cast<int>(PlaySubState::PASS_WAIT));
-        if (teammate_is_passing && valid_ball_position && ball_dist <= params_.d_enter)
+        if (teammate_is_passing && valid_ball_position)
         {
             receive_ball_confirmed_ = true;
         }
@@ -893,8 +889,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         const bool receive_target_valid = use_frozen_target || kick_decision.receive_target_valid;
         const double receive_x = use_frozen_target ? receive_target_x_ : kick_decision.receive_x;
         const double receive_y = use_frozen_target ? receive_target_y_ : kick_decision.receive_y;
-        const double receive_theta =
-            std::atan2(params_.opponent_goal_y - receive_y, params_.opponent_goal_x - receive_x);
+        const double receive_theta = kick_decision.pass_heading;
         if (receive_target_valid)
         {
             out.send_nav = true;
@@ -930,8 +925,8 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
                 fallback_ball_y = kick_decision.kick_origin_y;
                 fallback_ball_valid = true;
             }
-            else if (teammate_data_usable && in.teammate_ball_detected &&
-                     std::isfinite(in.teammate_ball_global_x) && std::isfinite(in.teammate_ball_global_y))
+            else if (teammate_data_usable && in.teammate_ball_detected && std::isfinite(in.teammate_ball_global_x) &&
+                     std::isfinite(in.teammate_ball_global_y))
             {
                 fallback_ball_x = in.teammate_ball_global_x;
                 fallback_ball_y = in.teammate_ball_global_y;

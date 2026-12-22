@@ -46,7 +46,7 @@ struct FsmParams
     double pass_kick_distance = 1.3;         // m
     double pass_receiver_front_offset = 0.2; // m
     double pass_receiver_lane_offset = 0.2;  // m
-    double pass_receive_timeout = 3.0;       // s
+    double pass_receive_timeout = 5.0;       // s
     double first_pass_goal_clearance = 1.3;  // m
     double opponent_goal_x = 4.5;
     double opponent_goal_y = 0.0;
@@ -62,7 +62,7 @@ struct FsmParams
 
 struct FsmInput
 {
-    int gc_state = 0; // INITIAL: 0, READY: 1, SET: 2, PLAYING: 3, FINISHED: 4
+    int gc_state = 0;   // INITIAL: 0, READY: 1, SET: 2, PLAYING: 3, FINISHED: 4
     int gc_penalty = 0; // 0: NONE, 1: obstacle contact, 2: leaving field, 3: fallen
     bool nav_arrived = false;
     bool motion_done = false;
@@ -173,9 +173,7 @@ class TaskFsm
 
     bool penalty_active() const
     {
-        return has_game_started_ &&
-               main_state_ == MainState::SET &&
-               current_penalty_ != 0;
+        return has_game_started_ && main_state_ == MainState::SET && current_penalty_ != 0;
     }
 
   private:
