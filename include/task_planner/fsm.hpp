@@ -218,6 +218,11 @@ class TaskFsm
     bool has_last_walk_update_{false};
     double receive_target_x_{0.0};
     double receive_target_y_{0.0};
+    double receive_target_theta_{0.0};
+    double receive_target_candidate_x_{0.0};
+    double receive_target_candidate_y_{0.0};
+    double receive_target_candidate_theta_{0.0};
+    int receive_target_stable_frames_{0};
 };
 
 } // namespace task_planner

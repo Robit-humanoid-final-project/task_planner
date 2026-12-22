@@ -206,6 +206,7 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
     receive_timed_out_ = false;
     receive_target_frozen_ = false;
     receive_ball_confirmed_ = false;
+    receive_target_stable_frames_ = 0;
 
     switch (main_state_)
     {
@@ -337,6 +338,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.nav.enable = false;
         receive_target_frozen_ = false;
         receive_ball_confirmed_ = false;
+        receive_target_stable_frames_ = 0;
         break;
 
     case PlaySubState::PASS_WAIT:
@@ -643,6 +645,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         }
         receive_wait_started_at_ = -1.0;
         receive_target_frozen_ = false;
+        receive_target_stable_frames_ = 0;
         change_play_sub_state(PlaySubState::SEARCH, in, out);
     }
 
@@ -850,6 +853,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             receive_wait_started_at_ = -1.0;
             receive_timed_out_ = false;
             receive_target_frozen_ = false;
+            receive_target_stable_frames_ = 0;
             change_play_sub_state(PlaySubState::SEARCH, in, out);
             out.send_nav = true;
             out.nav.enable = false;
@@ -869,6 +873,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             receive_wait_started_at_ = -1.0;
             receive_timed_out_ = true;
             receive_target_frozen_ = false;
+            receive_target_stable_frames_ = 0;
             change_play_sub_state(PlaySubState::SEARCH, in, out);
             out.send_nav = true;
             out.nav.enable = false;
@@ -881,15 +886,57 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 
         if (teammate_is_passing && !receive_target_frozen_ && kick_decision.receive_target_valid)
         {
-            receive_target_x_ = kick_decision.receive_x;
-            receive_target_y_ = kick_decision.receive_y;
-            receive_target_frozen_ = true;
+            const bool finite_target =
+                std::isfinite(kick_decision.receive_x) &&
+                std::isfinite(kick_decision.receive_y) &&
+                std::isfinite(kick_decision.pass_heading);
+            const bool inside_field =
+                finite_target &&
+                std::abs(kick_decision.receive_x) <= params_.field_length * 0.5 &&
+                std::abs(kick_decision.receive_y) <= params_.field_width * 0.5;
+
+            if (inside_field)
+            {
+                const double target_dx = kick_decision.receive_x - receive_target_candidate_x_;
+                const double target_dy = kick_decision.receive_y - receive_target_candidate_y_;
+                const bool same_target =
+                    receive_target_stable_frames_ == 0 ||
+                    std::hypot(target_dx, target_dy) <= 0.25;
+
+                if (same_target)
+                {
+                    receive_target_candidate_x_ = kick_decision.receive_x;
+                    receive_target_candidate_y_ = kick_decision.receive_y;
+                    receive_target_candidate_theta_ = kick_decision.pass_heading;
+                    receive_target_stable_frames_++;
+                }
+                else
+                {
+                    receive_target_candidate_x_ = kick_decision.receive_x;
+                    receive_target_candidate_y_ = kick_decision.receive_y;
+                    receive_target_candidate_theta_ = kick_decision.pass_heading;
+                    receive_target_stable_frames_ = 1;
+                }
+
+                if (pass_complete && receive_target_stable_frames_ >= 3)
+                {
+                    receive_target_x_ = receive_target_candidate_x_;
+                    receive_target_y_ = receive_target_candidate_y_;
+                    receive_target_theta_ = receive_target_candidate_theta_;
+                    receive_target_frozen_ = true;
+                }
+            }
+            else
+            {
+                receive_target_stable_frames_ = 0;
+            }
         }
         const bool use_frozen_target = teammate_is_passing && receive_target_frozen_;
         const bool receive_target_valid = use_frozen_target || kick_decision.receive_target_valid;
         const double receive_x = use_frozen_target ? receive_target_x_ : kick_decision.receive_x;
         const double receive_y = use_frozen_target ? receive_target_y_ : kick_decision.receive_y;
-        const double receive_theta = kick_decision.pass_heading;
+        const double receive_theta =
+            use_frozen_target ? receive_target_theta_ : kick_decision.pass_heading;
         if (receive_target_valid)
         {
             out.send_nav = true;
