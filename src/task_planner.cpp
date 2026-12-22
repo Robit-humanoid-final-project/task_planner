@@ -254,9 +254,8 @@ void TaskPlanner::control_loop()
             "No receive target: teammate_fresh=%d teammate_main=%d vision_fresh=%d ball_detected=%d "
             "teammate_ball_detected=%d robot=(%.2f,%.2f) teammate=(%.2f,%.2f) origin=(%.2f,%.2f) obstacles=%zu",
             input_.teammate_data_fresh, input_.teammate_main_state, input_.is_vision_fresh, input_.ball_detected,
-            input_.teammate_ball_detected, input_.robot_global_x, input_.robot_global_y,
-            input_.teammate_robot_global_x, input_.teammate_robot_global_y, out.kick_origin_x, out.kick_origin_y,
-            input_.obstacles.size());
+            input_.teammate_ball_detected, input_.robot_global_x, input_.robot_global_y, input_.teammate_robot_global_x,
+            input_.teammate_robot_global_y, out.kick_origin_x, out.kick_origin_y, input_.obstacles.size());
     }
     if (fsm_.play_sub_state() == PlaySubState::RECEIVE && out.send_nav && !out.nav.enable)
     {
@@ -266,8 +265,7 @@ void TaskPlanner::control_loop()
             "receive_target_valid=%d teammate_ball_detected=%d robot=(%.2f,%.2f) origin=(%.2f,%.2f)",
             input_.is_vision_fresh, input_.ball_detected, input_.teammate_data_fresh,
             input_.teammate_coordination_valid, input_.teammate_receive_target_valid, input_.teammate_ball_detected,
-            input_.robot_global_x, input_.robot_global_y, input_.teammate_kick_origin_x,
-            input_.teammate_kick_origin_y);
+            input_.robot_global_x, input_.robot_global_y, input_.teammate_kick_origin_x, input_.teammate_kick_origin_y);
     }
     if (has_world_model_)
     {
@@ -367,8 +365,10 @@ void TaskPlanner::control_loop()
     }
     if (out.send_kick) // kick foot
     {
-        publish_ik_kick(out.kick_foot);
-        // TODO: motion kick 되면 연결
+        if (robot_id_ == 1)
+            publish_motion_kick(out.kick_foot);
+        else if (robot_id_ == 2)
+            publish_ik_kick(out.kick_foot);
     }
 }
 
