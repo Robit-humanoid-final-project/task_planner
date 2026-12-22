@@ -21,6 +21,10 @@ add_executable(task_planner
   src/fsm.cpp
   src/kick_coordinator.cpp
   src/vision_alignment.cpp
+  src/kick_motion_controller.cpp
+  src/ball_search_controller.cpp
+  src/walk_command_limiter.cpp
+  src/pass_receive_controller.cpp
 )
 ament_target_dependencies(task_planner rclcpp std_msgs humanoid_interfaces gamecontroller)
 

@@ -2,8 +2,12 @@
 
 #include <vector>
 
+#include "task_planner/ball_search_controller.hpp"
 #include "task_planner/kick_coordinator.hpp"
+#include "task_planner/kick_motion_controller.hpp"
+#include "task_planner/pass_receive_controller.hpp"
 #include "task_planner/vision_alignment.hpp"
+#include "task_planner/walk_command_limiter.hpp"
 
 namespace task_planner
 {
@@ -185,6 +189,10 @@ class TaskFsm
     FsmParams params_;
     KickCoordinator kick_coordinator_;
     VisionAlignment vision_aligner_;
+    KickMotionController kick_motion_;
+    BallSearchController ball_search_;
+    WalkCommandLimiter walk_limiter_;
+    PassReceiveController pass_receiver_;
 
     MainState main_state_{MainState::INITIAL};
     PlaySubState play_sub_state_{PlaySubState::SEARCH};
@@ -198,30 +206,9 @@ class TaskFsm
     int detect_count_{0};
     int lost_count_{0};
     int align_count_{0};
-    double search_rotation_radians_{0.0};
-    double search_last_theta_{0.0};
-    bool search_theta_initialized_{false};
-    bool search_kick_camera_active_{false};
-    double kick_prepare_started_at_{-1.0};
-    double kick_started_at_{-1.0};
-    bool kick_command_sent_{false};
-    double receive_wait_started_at_{-1.0};
     double pass_wait_started_at_{-1.0};
-    bool receive_timed_out_{false};
-    bool receive_target_frozen_{false};
-    bool receive_ball_confirmed_{false};
-    double last_walk_vx_{0.0};
-    double last_walk_vy_{0.0};
-    double last_walk_vyaw_{0.0};
     double last_walk_update_seconds_{0.0};
     bool has_last_walk_update_{false};
-    double receive_target_x_{0.0};
-    double receive_target_y_{0.0};
-    double receive_target_theta_{0.0};
-    double receive_target_candidate_x_{0.0};
-    double receive_target_candidate_y_{0.0};
-    double receive_target_candidate_theta_{0.0};
-    int receive_target_stable_frames_{0};
 };
 
 } // namespace task_planner
