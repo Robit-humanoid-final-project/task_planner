@@ -145,7 +145,6 @@ struct FsmOutput
 
     // 상태 전이 이벤트 플래그 (로깅/디버깅용)
     bool kick_end_timed_out = false;
-    bool entered_first_initial = false;
     bool entered_penalty_obstacle = false;
     bool entered_penalty_out = false;
     bool entered_penalty_fallen = false;

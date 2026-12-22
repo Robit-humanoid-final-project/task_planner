@@ -97,16 +97,6 @@ FsmOutput TaskFsm::update(const FsmInput &in)
         break;
 
     case MainState::READY:
-        if (has_game_started_)
-        {
-            out.send_nav = true;
-            out.nav.enable = false;
-            out.send_walk = true;
-            out.vx = 0.0;
-            out.vy = 0.0;
-            out.vyaw = 0.0;
-            break;
-        }
         if (out.send_nav && out.nav.enable)
         {
             break;
@@ -218,24 +208,9 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
         out.vx = 0.0;
         out.vy = 0.0;
         out.vyaw = 0.0;
-
-        if (!has_game_started_)
-        {
-            out.entered_first_initial = true;
-        }
         break;
 
     case MainState::READY:
-        if (has_game_started_)
-        {
-            out.send_nav = true;
-            out.nav.enable = false;
-            out.send_walk = true;
-            out.vx = 0.0;
-            out.vy = 0.0;
-            out.vyaw = 0.0;
-            break;
-        }
         out.send_set_yaw = true;
         out.send_nav = true;
         out.nav = ready_nav_command(params_, in.robot_id);
@@ -886,22 +861,18 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 
         if (teammate_is_passing && !receive_target_frozen_ && kick_decision.receive_target_valid)
         {
-            const bool finite_target =
-                std::isfinite(kick_decision.receive_x) &&
-                std::isfinite(kick_decision.receive_y) &&
-                std::isfinite(kick_decision.pass_heading);
-            const bool inside_field =
-                finite_target &&
-                std::abs(kick_decision.receive_x) <= params_.field_length * 0.5 &&
-                std::abs(kick_decision.receive_y) <= params_.field_width * 0.5;
+            const bool finite_target = std::isfinite(kick_decision.receive_x) &&
+                                       std::isfinite(kick_decision.receive_y) &&
+                                       std::isfinite(kick_decision.pass_heading);
+            const bool inside_field = finite_target &&
+                                      std::abs(kick_decision.receive_x) <= params_.field_length * 0.5 &&
+                                      std::abs(kick_decision.receive_y) <= params_.field_width * 0.5;
 
             if (inside_field)
             {
                 const double target_dx = kick_decision.receive_x - receive_target_candidate_x_;
                 const double target_dy = kick_decision.receive_y - receive_target_candidate_y_;
-                const bool same_target =
-                    receive_target_stable_frames_ == 0 ||
-                    std::hypot(target_dx, target_dy) <= 0.25;
+                const bool same_target = receive_target_stable_frames_ == 0 || std::hypot(target_dx, target_dy) <= 0.25;
 
                 if (same_target)
                 {
@@ -935,8 +906,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         const bool receive_target_valid = use_frozen_target || kick_decision.receive_target_valid;
         const double receive_x = use_frozen_target ? receive_target_x_ : kick_decision.receive_x;
         const double receive_y = use_frozen_target ? receive_target_y_ : kick_decision.receive_y;
-        const double receive_theta =
-            use_frozen_target ? receive_target_theta_ : kick_decision.pass_heading;
+        const double receive_theta = use_frozen_target ? receive_target_theta_ : kick_decision.pass_heading;
         if (receive_target_valid)
         {
             out.send_nav = true;

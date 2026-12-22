@@ -257,26 +257,7 @@ void TaskPlanner::control_loop()
     input_.teammate_data_fresh = has_teammate_pose_ && now - last_teammate_data_time_ <= std::chrono::seconds(1);
 
     const FsmOutput out = fsm_.update(input_);
-    if (out.coordination_valid && !out.receive_target_valid)
-    {
-        RCLCPP_WARN_THROTTLE(
-            this->get_logger(), *this->get_clock(), 3000,
-            "No receive target: teammate_fresh=%d teammate_main=%d vision_fresh=%d ball_detected=%d "
-            "teammate_ball_detected=%d robot=(%.2f,%.2f) teammate=(%.2f,%.2f) origin=(%.2f,%.2f) obstacles=%zu",
-            input_.teammate_data_fresh, input_.teammate_main_state, input_.is_vision_fresh, input_.ball_detected,
-            input_.teammate_ball_detected, input_.robot_global_x, input_.robot_global_y, input_.teammate_robot_global_x,
-            input_.teammate_robot_global_y, out.kick_origin_x, out.kick_origin_y, input_.obstacles.size());
-    }
-    if (fsm_.play_sub_state() == PlaySubState::RECEIVE && out.send_nav && !out.nav.enable)
-    {
-        RCLCPP_WARN_THROTTLE(
-            this->get_logger(), *this->get_clock(), 3000,
-            "RECEIVE stopped: vision_fresh=%d ball_detected=%d teammate_fresh=%d coordination_valid=%d "
-            "receive_target_valid=%d teammate_ball_detected=%d robot=(%.2f,%.2f) origin=(%.2f,%.2f)",
-            input_.is_vision_fresh, input_.ball_detected, input_.teammate_data_fresh,
-            input_.teammate_coordination_valid, input_.teammate_receive_target_valid, input_.teammate_ball_detected,
-            input_.robot_global_x, input_.robot_global_y, input_.teammate_kick_origin_x, input_.teammate_kick_origin_y);
-    }
+
     if (has_world_model_)
     {
         teamData team_data;
@@ -307,10 +288,6 @@ void TaskPlanner::control_loop()
     if (out.kick_end_timed_out)
     {
         RCLCPP_WARN(this->get_logger(), "킥 종료 신호 시간 초과(5sec)");
-    }
-    if (out.entered_first_initial)
-    {
-        RCLCPP_INFO(this->get_logger(), "경기 시작 전 초기 대기");
     }
     if (out.entered_penalty_obstacle)
     {
