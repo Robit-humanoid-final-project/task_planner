@@ -366,9 +366,9 @@ void TaskPlanner::control_loop()
     if (out.send_kick) // kick foot
     {
         if (robot_id_ == 1)
-            publish_motion_kick(out.kick_foot);
-        else if (robot_id_ == 2)
             publish_ik_kick(out.kick_foot);
+        else if (robot_id_ == 2)
+            publish_motion_kick(out.kick_foot);
     }
 }
 
