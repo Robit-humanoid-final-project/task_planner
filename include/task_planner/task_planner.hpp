@@ -116,6 +116,11 @@ class TaskPlanner : public rclcpp::Node
     std::chrono::steady_clock::time_point yaw_settle_deadline_{};
     bool yaw_settle_pending_{false};
     bool is_vision_fresh() const;
+    void refresh_fsm_input();
+    teamData build_team_data(const FsmOutput &out) const;
+    void publish_team_data(const FsmOutput &out);
+    void handle_fsm_events(const FsmOutput &out);
+    void publish_fsm_output(const FsmOutput &out);
     void control_loop();
 
     rclcpp::Time last_vision_time_{0, 0, RCL_ROS_TIME};

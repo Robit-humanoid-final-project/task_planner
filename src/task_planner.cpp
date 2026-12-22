@@ -248,43 +248,52 @@ bool TaskPlanner::is_vision_fresh() const
     return (this->now() - last_vision_time_).seconds() <= vision_timeout_;
 }
 
-void TaskPlanner::control_loop()
+void TaskPlanner::refresh_fsm_input()
 {
     input_.is_vision_fresh = is_vision_fresh();
     input_.robot_id = robot_id_;
     const auto now = std::chrono::steady_clock::now();
     input_.now_seconds = std::chrono::duration<double>(now.time_since_epoch()).count();
     input_.teammate_data_fresh = has_teammate_pose_ && now - last_teammate_data_time_ <= std::chrono::seconds(1);
+}
 
-    const FsmOutput out = fsm_.update(input_);
+TaskPlanner::teamData TaskPlanner::build_team_data(const FsmOutput &out) const
+{
+    teamData team_data;
+    team_data.robot_id = static_cast<uint8_t>(robot_id_);
+    team_data.main_state = static_cast<uint8_t>(fsm_.main_state());
+    team_data.sub_state = static_cast<uint8_t>(fsm_.play_sub_state());
+    team_data.pass_count = static_cast<uint8_t>(fsm_.pass_count());
+    team_data.robot_x = input_.robot_global_x;
+    team_data.robot_y = input_.robot_global_y;
+    team_data.robot_theta = input_.robot_global_theta;
+    team_data.ball_detected = input_.ball_detected && input_.is_vision_fresh;
+    team_data.ball_x = input_.ball_global_x;
+    team_data.ball_y = input_.ball_global_y;
+    team_data.ball_dist = team_data.ball_detected ? std::hypot(input_.ball_global_x - input_.robot_global_x,
+                                                               input_.ball_global_y - input_.robot_global_y)
+                                                  : 0.0;
+    team_data.coordination_valid = out.coordination_valid;
+    team_data.kicker_id = static_cast<uint8_t>(out.kicker_id);
+    team_data.kick_origin_x = static_cast<float>(out.kick_origin_x);
+    team_data.kick_origin_y = static_cast<float>(out.kick_origin_y);
+    team_data.receive_target_valid = out.receive_target_valid;
+    team_data.receive_target_x = static_cast<float>(out.receive_target_x);
+    team_data.receive_target_y = static_cast<float>(out.receive_target_y);
+    team_data.penalty_active = fsm_.penalty_active();
+    return team_data;
+}
 
+void TaskPlanner::publish_team_data(const FsmOutput &out)
+{
     if (has_world_model_)
     {
-        teamData team_data;
-        team_data.robot_id = static_cast<uint8_t>(robot_id_);
-        team_data.main_state = static_cast<uint8_t>(fsm_.main_state());
-        team_data.sub_state = static_cast<uint8_t>(fsm_.play_sub_state());
-        team_data.pass_count = static_cast<uint8_t>(fsm_.pass_count());
-        team_data.robot_x = input_.robot_global_x;
-        team_data.robot_y = input_.robot_global_y;
-        team_data.robot_theta = input_.robot_global_theta;
-        team_data.ball_detected = input_.ball_detected && input_.is_vision_fresh;
-        team_data.ball_x = input_.ball_global_x;
-        team_data.ball_y = input_.ball_global_y;
-        team_data.ball_dist = team_data.ball_detected ? std::hypot(input_.ball_global_x - input_.robot_global_x,
-                                                                   input_.ball_global_y - input_.robot_global_y)
-                                                      : 0.0;
-        team_data.coordination_valid = out.coordination_valid;
-        team_data.kicker_id = static_cast<uint8_t>(out.kicker_id);
-        team_data.kick_origin_x = static_cast<float>(out.kick_origin_x);
-        team_data.kick_origin_y = static_cast<float>(out.kick_origin_y);
-        team_data.receive_target_valid = out.receive_target_valid;
-        team_data.receive_target_x = static_cast<float>(out.receive_target_x);
-        team_data.receive_target_y = static_cast<float>(out.receive_target_y);
-        team_data.penalty_active = fsm_.penalty_active();
-        publish_team_data_tx(team_data);
+        publish_team_data_tx(build_team_data(out));
     }
+}
 
+void TaskPlanner::handle_fsm_events(const FsmOutput &out)
+{
     if (out.kick_end_timed_out)
     {
         RCLCPP_WARN(this->get_logger(), "킥 종료 신호 시간 초과(5sec)");
@@ -316,6 +325,10 @@ void TaskPlanner::control_loop()
         yaw_settle_deadline_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
         yaw_settle_pending_ = true;
     }
+}
+
+void TaskPlanner::publish_fsm_output(const FsmOutput &out)
+{
     const bool yaw_settle_delay_active = yaw_settle_pending_ && std::chrono::steady_clock::now() < yaw_settle_deadline_;
     if (yaw_settle_pending_ && !yaw_settle_delay_active)
     {
@@ -357,6 +370,15 @@ void TaskPlanner::control_loop()
         else if (robot_id_ == 2)
             publish_motion_kick(out.kick_foot);
     }
+}
+
+void TaskPlanner::control_loop()
+{
+    refresh_fsm_input();
+    const FsmOutput out = fsm_.update(input_);
+    publish_team_data(out);
+    handle_fsm_events(out);
+    publish_fsm_output(out);
 }
 
 } // namespace task_planner
