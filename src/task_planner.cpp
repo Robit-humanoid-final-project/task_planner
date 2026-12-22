@@ -41,6 +41,13 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
 
     FsmParams fsm_params;
     fsm_params.single_robot_mode = declare_parameter<bool>("single_robot_mode", false);
+    fsm_params.nav_pos_tolerance =
+        static_cast<float>(declare_parameter<double>("nav_pos_tolerance", default_nav_pos_tolerance));
+    fsm_params.nav_theta_tolerance =
+        static_cast<float>(declare_parameter<double>("nav_theta_tolerance", default_nav_theta_tolerance));
+    fsm_params.ready_nav_pos_tolerance = static_cast<float>(declare_parameter<double>("ready_nav_pos_tolerance", 0.10));
+    fsm_params.ready_nav_theta_tolerance =
+        static_cast<float>(declare_parameter<double>("ready_nav_theta_tolerance", 0.15));
     fsm_params.ready_target_robot1.x = static_cast<float>(declare_parameter<double>("ready_target_robot1_x", -0.5));
     fsm_params.ready_target_robot1.y = static_cast<float>(declare_parameter<double>("ready_target_robot1_y", 1.0));
     fsm_params.ready_target_robot1.theta =
@@ -87,6 +94,13 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.vision_alignment.max_vx = declare_parameter<double>("vision_max_vx", 40.0);
     fsm_params.vision_alignment.max_vy = declare_parameter<double>("vision_max_vy", 40.0);
     fsm_params.vision_alignment.max_vyaw = declare_parameter<double>("vision_max_vyaw", 4.0);
+    fsm_params.vision_alignment.yaw_align_threshold = declare_parameter<double>("vision_yaw_align_threshold", 0.12);
+    fsm_params.vision_alignment.yaw_center_x = declare_parameter<double>("vision_yaw_center_x", 0.012);
+    fsm_params.vision_alignment.yaw_center_y = declare_parameter<double>("vision_yaw_center_y", 0.0);
+    fsm_params.vision_alignment.yaw_center_tol_x = declare_parameter<double>("vision_yaw_center_tol_x", 0.04);
+    fsm_params.vision_alignment.yaw_center_tol_y = declare_parameter<double>("vision_yaw_center_tol_y", 0.04);
+    fsm_params.vision_alignment.yaw_center_exit_margin =
+        declare_parameter<double>("vision_yaw_center_exit_margin", 0.02);
     fsm_params.vision_alignment.minimum_translation_speed =
         declare_parameter<double>("vision_minimum_translation_speed", 4.0);
     fsm_params.vision_alignment.camera_edge_recovery_speed =

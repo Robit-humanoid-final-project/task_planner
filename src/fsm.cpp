@@ -14,7 +14,8 @@ constexpr int coordination_leader_robot_id = 1;
 NavCmdOut ready_nav_command(const FsmParams &params, int robot_id)
 {
     const FsmParams::ReadyTarget &target = robot_id == 2 ? params.ready_target_robot2 : params.ready_target_robot1;
-    return {true, target.x, target.y, target.theta, 0.10f, 0.15f, true, true};
+    return {true, target.x, target.y, target.theta, params.ready_nav_pos_tolerance, params.ready_nav_theta_tolerance,
+            true, true};
 }
 
 void stop_output(FsmOutput &out)
@@ -36,15 +37,15 @@ void set_walk_output(FsmOutput &out, double vx, double vy, double vyaw, double f
     out.flag = flag;
 }
 
-void set_navigation_output(FsmOutput &out, double x, double y, double theta)
+void set_navigation_output(FsmOutput &out, const FsmParams &params, double x, double y, double theta)
 {
     out.send_nav = true;
     out.nav = {true,
                static_cast<float>(x),
                static_cast<float>(y),
                static_cast<float>(theta),
-               0.15f,
-               0.20f,
+               params.nav_pos_tolerance,
+               params.nav_theta_tolerance,
                /*forbid_right_half=*/false,
                /*avoid_ball=*/false};
 }
@@ -161,10 +162,8 @@ PassReceiveInput make_pass_receive_input(const FsmInput &in, const FsmParams &pa
 } // namespace
 
 TaskFsm::TaskFsm(const FsmParams &params)
-    : params_(params),
-      vision_aligner_(params_.vision_alignment),
-      walk_limiter_(params_.walk_max_translation_change_per_second,
-                    params_.walk_max_yaw_change_per_second)
+    : params_(params), vision_aligner_(params_.vision_alignment),
+      walk_limiter_(params_.walk_max_translation_change_per_second, params_.walk_max_yaw_change_per_second)
 {
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
         !std::isfinite(params_.pass_receive_timeout) || params_.pass_receive_timeout < 0.0 ||
@@ -175,7 +174,11 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) || params_.field_length <= 0.0 ||
         params_.field_width <= 0.0 || !std::isfinite(params_.pass_obstacle_clearance) ||
         params_.pass_obstacle_clearance < 0.0 || !std::isfinite(params_.pass_approach_standoff) ||
-        params_.pass_approach_standoff < 0.0)
+        params_.pass_approach_standoff < 0.0 || !std::isfinite(params_.nav_pos_tolerance) ||
+        params_.nav_pos_tolerance < 0.0f || !std::isfinite(params_.nav_theta_tolerance) ||
+        params_.nav_theta_tolerance < 0.0f || !std::isfinite(params_.ready_nav_pos_tolerance) ||
+        params_.ready_nav_pos_tolerance < 0.0f || !std::isfinite(params_.ready_nav_theta_tolerance) ||
+        params_.ready_nav_theta_tolerance < 0.0f)
     {
         throw std::invalid_argument("invalid pass-planning parameters");
     }
@@ -184,6 +187,8 @@ TaskFsm::TaskFsm(const FsmParams &params)
 FsmOutput TaskFsm::update(const FsmInput &in)
 {
     FsmOutput out;
+    out.nav.pos_tol = params_.nav_pos_tolerance;
+    out.nav.theta_tol = params_.nav_theta_tolerance;
 
     if (in.gc_state >= 0 && in.gc_state <= 4)
     {
@@ -348,7 +353,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
     case PlaySubState::APPROACH: {
         const float target_theta = static_cast<float>(
             std::atan2(params_.opponent_goal_y - in.ball_global_y, params_.opponent_goal_x - in.ball_global_x));
-        set_navigation_output(out, in.ball_global_x, in.ball_global_y, target_theta);
+        set_navigation_output(out, params_, in.ball_global_x, in.ball_global_y, target_theta);
         break;
     }
 
@@ -387,9 +392,9 @@ bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_sho
 {
     stop_output(out);
 
-    const KickMotionOutput motion = kick_motion_.update({in.now_seconds, in.motion_done}, is_shoot, active_kick_foot_,
-                                                        params_.kick_preparation_delay_seconds,
-                                                        params_.kick_end_timeout_seconds);
+    const KickMotionOutput motion =
+        kick_motion_.update({in.now_seconds, in.motion_done}, is_shoot, active_kick_foot_,
+                            params_.kick_preparation_delay_seconds, params_.kick_end_timeout_seconds);
     out.reset_motion_done = motion.reset_motion_done;
     out.send_kick = motion.send_kick;
     out.is_shoot = motion.is_shoot;
@@ -457,7 +462,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             pass_count_ == 0 && kick_decision.receive_target_valid ? kick_decision.pass_heading : goal_heading;
         const double approach_x = kick_decision.kick_origin_x - params_.pass_approach_standoff * std::cos(target_theta);
         const double approach_y = kick_decision.kick_origin_y - params_.pass_approach_standoff * std::sin(target_theta);
-        set_navigation_output(out, approach_x, approach_y, target_theta);
+        set_navigation_output(out, params_, approach_x, approach_y, target_theta);
     };
 
     const bool can_track_ball =
@@ -769,7 +774,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         }
         if (receive_out.navigation_valid)
         {
-            set_navigation_output(out, receive_out.navigation_x, receive_out.navigation_y,
+            set_navigation_output(out, params_, receive_out.navigation_x, receive_out.navigation_y,
                                   receive_out.navigation_theta);
         }
         else

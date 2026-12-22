@@ -30,6 +30,10 @@
     field_length: 9.0
     field_width: 6.0
 
+    nav_pos_tolerance: 0.15 # m, 접근/수신 등 일반 내비게이션
+    nav_theta_tolerance: 0.20 # rad
+    ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정
+    ready_nav_theta_tolerance: 0.15 # rad
     ready_target_robot1_x: -1.0
     ready_target_robot1_y: 1.0 # 1이 상단
     ready_target_robot1_theta: 0.0
@@ -86,5 +90,11 @@
     vision_max_vx: 40.0
     vision_max_vy: 40.0
     vision_max_vyaw: 4.0
+    vision_yaw_align_threshold: 0.12 # rad, x, y, yaw 종합 정렬 기준 임계점
+    vision_yaw_center_x: 0.012
+    vision_yaw_center_y: 0.0
+    vision_yaw_center_tol_x: 0.04 # m, yaw 시작 전 중심 허용 오차
+    vision_yaw_center_tol_y: 0.04
+    vision_yaw_center_exit_margin: 0.02 # m, 중심 이탈 판정에 추가할 여유
     vision_minimum_translation_speed: 4.0
     vision_camera_edge_recovery_speed: 20.0

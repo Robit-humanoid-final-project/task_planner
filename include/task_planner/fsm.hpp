@@ -12,6 +12,9 @@
 namespace task_planner
 {
 
+inline constexpr float default_nav_pos_tolerance = 0.15f;
+inline constexpr float default_nav_theta_tolerance = 0.20f;
+
 enum class MainState : int
 {
     INITIAL = 0,
@@ -66,6 +69,10 @@ struct FsmParams
     double pass_obstacle_clearance = 0.25;
     double pass_approach_standoff = 0.30;
     bool single_robot_mode = false;
+    float nav_pos_tolerance = default_nav_pos_tolerance;     // m
+    float nav_theta_tolerance = default_nav_theta_tolerance; // rad
+    float ready_nav_pos_tolerance = 0.10f;                   // m
+    float ready_nav_theta_tolerance = 0.15f;                 // rad
 
     ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};
     ReadyTarget ready_target_robot2{-1.0f, -1.0f, 0.0f};
@@ -119,8 +126,8 @@ struct NavCmdOut
     float x = 0.0f;
     float y = 0.0f;
     float theta = 0.0f;
-    float pos_tol = 0.15f;   // m
-    float theta_tol = 0.20f; // rad
+    float pos_tol = default_nav_pos_tolerance;     // m
+    float theta_tol = default_nav_theta_tolerance; // rad
     bool forbid_right_half = false;
     bool avoid_ball = false;
 };

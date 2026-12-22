@@ -31,6 +31,12 @@ VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
     max_vx_ = params.max_vx;
     max_vy_ = params.max_vy;
     max_vyaw_ = params.max_vyaw;
+    yaw_align_threshold_ = params.yaw_align_threshold;
+    yaw_center_x_ = params.yaw_center_x;
+    yaw_center_y_ = params.yaw_center_y;
+    yaw_center_tol_x_ = params.yaw_center_tol_x;
+    yaw_center_tol_y_ = params.yaw_center_tol_y;
+    yaw_center_exit_margin_ = params.yaw_center_exit_margin;
     minimum_translation_speed_ = params.minimum_translation_speed;
     camera_edge_recovery_speed_ = params.camera_edge_recovery_speed;
 }
@@ -38,6 +44,7 @@ VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
 void VisionAlignment::reset()
 {
     selected_foot_ = KickFoot::NONE;
+    yaw_centered_ = false;
 }
 
 KickFoot VisionAlignment::selectFoot(double ball_y)
@@ -77,8 +84,33 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     const bool y_ok = std::abs(err_y) <= tol_y_;
     const bool yaw_ok = std::abs(in.yaw_err) <= tol_yaw_;
     const bool within_tolerance = x_ok && y_ok && yaw_ok;
+    const double center_err_x = in.ball_x - yaw_center_x_;
+    const double center_err_y = in.ball_y - yaw_center_y_;
+    const bool center_x_ok = std::abs(center_err_x) <= yaw_center_tol_x_;
+    const bool center_y_ok = std::abs(center_err_y) <= yaw_center_tol_y_;
 
-    if (!within_tolerance)
+    if (center_x_ok && center_y_ok)
+    {
+        yaw_centered_ = true;
+    }
+    else if (std::abs(center_err_x) > yaw_center_tol_x_ + yaw_center_exit_margin_ ||
+             std::abs(center_err_y) > yaw_center_tol_y_ + yaw_center_exit_margin_)
+    {
+        yaw_centered_ = false;
+    }
+
+    if (!yaw_ok && std::abs(in.yaw_err) > yaw_align_threshold_)
+    {
+        const double raw_vx = center_x_ok ? 0.0 : kp_x_ * center_err_x;
+        const double raw_vy = center_y_ok ? 0.0 : kp_y_ * center_err_y;
+        out.vx = std::clamp(apply_minimum_speed(raw_vx, minimum_translation_speed_), -max_vx_, max_vx_);
+        out.vy = std::clamp(apply_minimum_speed(raw_vy, minimum_translation_speed_), -max_vy_, max_vy_);
+        if (yaw_centered_)
+        {
+            out.vyaw = std::clamp(kp_yaw_ * in.yaw_err, -max_vyaw_, max_vyaw_);
+        }
+    }
+    else if (!within_tolerance)
     {
         const double raw_vx = x_ok ? 0.0 : (kp_x_ * err_x);
         const double raw_vy = y_ok ? 0.0 : (kp_y_ * err_y);
@@ -89,8 +121,8 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
         out.vyaw = std::clamp(raw_vyaw, -max_vyaw_, max_vyaw_);
     }
 
-    out.is_aligned = within_tolerance && std::abs(out.vx) <= 1e-6 && std::abs(out.vy) <= 1e-6 &&
-                     std::abs(out.vyaw) <= 1e-6;
+    out.is_aligned =
+        within_tolerance && std::abs(out.vx) <= 1e-6 && std::abs(out.vy) <= 1e-6 && std::abs(out.vyaw) <= 1e-6;
 
     return out;
 }
