@@ -124,7 +124,11 @@ class TaskPlanner : public rclcpp::Node
     void control_loop();
 
     rclcpp::Time last_vision_time_{0, 0, RCL_ROS_TIME};
-    const double vision_timeout_{0.12};
+    double vision_timeout_{0.12};
+    double teammate_data_timeout_seconds_{1.0};
+    double yaw_settle_delay_seconds_{0.2};
+    int left_motion_kick_number_{6};
+    int right_motion_kick_number_{3};
 
     FsmInput input_;
     TaskFsm fsm_;

@@ -34,6 +34,8 @@ struct PassReceiveInput
     double approach_standoff{0.30};
     double field_length{9.0};
     double field_width{6.0};
+    double target_stable_distance{0.25};
+    int target_stable_frames{3};
 };
 
 struct PassReceiveOutput

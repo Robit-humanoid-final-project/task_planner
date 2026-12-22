@@ -41,10 +41,31 @@ struct AlignOutput
     bool is_aligned{false};
 };
 
+struct VisionAlignmentParams
+{
+    double left_kick_x{0.060};
+    double left_kick_y{0.065};
+    double right_kick_x{0.060};
+    double right_kick_y{-0.095};
+    double foot_switch_hysteresis{0.04};
+    double tol_x{0.080};
+    double tol_y{0.030};
+    double tol_yaw{0.06};
+    double kp_x{40.0};
+    double kp_y{40.0};
+    double kp_yaw{8.0};
+    double max_vx{40.0};
+    double max_vy{40.0};
+    double max_vyaw{4.0};
+    double minimum_translation_speed{4.0};
+    double camera_edge_recovery_speed{20.0};
+};
+
 class VisionAlignment
 {
   public:
     VisionAlignment() = default;
+    explicit VisionAlignment(const VisionAlignmentParams &params);
 
     // ALIGN 상태 진입 시 호출
     void reset();
@@ -74,6 +95,8 @@ class VisionAlignment
     double max_vx_{40.0};
     double max_vy_{40.0};
     double max_vyaw_{4.0};
+    double minimum_translation_speed_{4.0};
+    double camera_edge_recovery_speed_{20.0};
 };
 
 } // namespace task_planner

@@ -13,6 +13,8 @@ struct LimitedWalkCommand
 class WalkCommandLimiter
 {
   public:
+    explicit WalkCommandLimiter(double max_translation_change_per_second = 10.0,
+                                double max_yaw_change_per_second = 4.0);
     void reset();
     LimitedWalkCommand limit(double vx, double vy, double vyaw, double elapsed_seconds);
     double last_vx() const
@@ -29,6 +31,8 @@ class WalkCommandLimiter
     }
 
   private:
+    double max_translation_change_per_second_;
+    double max_yaw_change_per_second_;
     double last_vx_{0.0};
     double last_vy_{0.0};
     double last_vyaw_{0.0};

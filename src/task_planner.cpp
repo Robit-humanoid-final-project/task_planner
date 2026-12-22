@@ -33,6 +33,12 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     teamDataRx_topic_name = declare_parameter<std::string>("teamDataRx_topic_name", "/Team2Data");
     robot_id_ = declare_parameter<int>("robot_id", 1);
 
+    vision_timeout_ = declare_parameter<double>("vision_timeout", 0.12);
+    teammate_data_timeout_seconds_ = declare_parameter<double>("teammate_data_timeout_seconds", 1.0);
+    yaw_settle_delay_seconds_ = declare_parameter<double>("yaw_settle_delay_seconds", 0.2);
+    left_motion_kick_number_ = declare_parameter<int>("left_motion_kick_number", 6);
+    right_motion_kick_number_ = declare_parameter<int>("right_motion_kick_number", 3);
+
     FsmParams fsm_params;
     fsm_params.single_robot_mode = declare_parameter<bool>("single_robot_mode", false);
     fsm_params.ready_target_robot1.x = static_cast<float>(declare_parameter<double>("ready_target_robot1_x", -0.5));
@@ -48,12 +54,43 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.pass_receiver_lane_offset = declare_parameter<double>("pass_receiver_lane_offset", 0.2);
     fsm_params.pass_receive_timeout = declare_parameter<double>("pass_receive_timeout", 3.0);
     fsm_params.first_pass_goal_clearance = declare_parameter<double>("first_pass_goal_clearance", 1.3);
+    fsm_params.d_enter = declare_parameter<double>("d_enter", 0.45);
+    fsm_params.d_exit = declare_parameter<double>("d_exit", 0.60);
+    fsm_params.min_detect_frames = declare_parameter<int>("min_detect_frames", 3);
+    fsm_params.max_lost_frames = declare_parameter<int>("max_lost_frames", 15);
+    fsm_params.min_align_frames = declare_parameter<int>("min_align_frames", 5);
+    fsm_params.kick_preparation_delay_seconds = declare_parameter<double>("kick_preparation_delay_seconds", 2.0);
+    fsm_params.kick_end_timeout_seconds = declare_parameter<double>("kick_end_timeout_seconds", 5.0);
+    fsm_params.receive_target_stable_distance = declare_parameter<double>("receive_target_stable_distance", 0.25);
+    fsm_params.receive_target_stable_frames = declare_parameter<int>("receive_target_stable_frames", 3);
+    fsm_params.walk_max_translation_change_per_second =
+        declare_parameter<double>("walk_max_translation_change_per_second", 10.0);
+    fsm_params.walk_max_yaw_change_per_second = declare_parameter<double>("walk_max_yaw_change_per_second", 4.0);
     fsm_params.opponent_goal_x = declare_parameter<double>("opponent_goal_x", 4.5);
     fsm_params.opponent_goal_y = declare_parameter<double>("opponent_goal_y", 0.0);
     fsm_params.field_length = declare_parameter<double>("field_length", 9.0);
     fsm_params.field_width = declare_parameter<double>("field_width", 6.0);
     fsm_params.pass_obstacle_clearance = declare_parameter<double>("pass_obstacle_clearance", 0.25);
     fsm_params.pass_approach_standoff = declare_parameter<double>("pass_approach_standoff", 0.30);
+    fsm_params.vision_alignment.left_kick_x = declare_parameter<double>("vision_left_kick_x", 0.060);
+    fsm_params.vision_alignment.left_kick_y = declare_parameter<double>("vision_left_kick_y", 0.065);
+    fsm_params.vision_alignment.right_kick_x = declare_parameter<double>("vision_right_kick_x", 0.060);
+    fsm_params.vision_alignment.right_kick_y = declare_parameter<double>("vision_right_kick_y", -0.095);
+    fsm_params.vision_alignment.foot_switch_hysteresis =
+        declare_parameter<double>("vision_foot_switch_hysteresis", 0.04);
+    fsm_params.vision_alignment.tol_x = declare_parameter<double>("vision_tol_x", 0.080);
+    fsm_params.vision_alignment.tol_y = declare_parameter<double>("vision_tol_y", 0.030);
+    fsm_params.vision_alignment.tol_yaw = declare_parameter<double>("vision_tol_yaw", 0.06);
+    fsm_params.vision_alignment.kp_x = declare_parameter<double>("vision_kp_x", 40.0);
+    fsm_params.vision_alignment.kp_y = declare_parameter<double>("vision_kp_y", 40.0);
+    fsm_params.vision_alignment.kp_yaw = declare_parameter<double>("vision_kp_yaw", 8.0);
+    fsm_params.vision_alignment.max_vx = declare_parameter<double>("vision_max_vx", 40.0);
+    fsm_params.vision_alignment.max_vy = declare_parameter<double>("vision_max_vy", 40.0);
+    fsm_params.vision_alignment.max_vyaw = declare_parameter<double>("vision_max_vyaw", 4.0);
+    fsm_params.vision_alignment.minimum_translation_speed =
+        declare_parameter<double>("vision_minimum_translation_speed", 4.0);
+    fsm_params.vision_alignment.camera_edge_recovery_speed =
+        declare_parameter<double>("vision_camera_edge_recovery_speed", 20.0);
     fsm_ = TaskFsm(fsm_params);
 
     // topic pub, sub, QoS 추후 변경
@@ -207,7 +244,7 @@ void TaskPlanner::publish_ik_kick(const KickFoot &foot)
 void TaskPlanner::publish_motion_kick(const KickFoot &foot)
 {
     motionKick msg;
-    msg.motion_num = (foot == KickFoot::LEFT) ? 6 : 3; // 6: left weak kick, 3: right
+    msg.motion_num = (foot == KickFoot::LEFT) ? left_motion_kick_number_ : right_motion_kick_number_;
     msg.motion_end = 0;
     Motion_Kick_pub->publish(msg);
 }
@@ -254,7 +291,10 @@ void TaskPlanner::refresh_fsm_input()
     input_.robot_id = robot_id_;
     const auto now = std::chrono::steady_clock::now();
     input_.now_seconds = std::chrono::duration<double>(now.time_since_epoch()).count();
-    input_.teammate_data_fresh = has_teammate_pose_ && now - last_teammate_data_time_ <= std::chrono::seconds(1);
+    input_.teammate_data_fresh =
+        has_teammate_pose_ &&
+        now - last_teammate_data_time_ <=
+            std::chrono::milliseconds(static_cast<int64_t>(teammate_data_timeout_seconds_ * 1000.0));
 }
 
 TaskPlanner::teamData TaskPlanner::build_team_data(const FsmOutput &out) const
@@ -322,7 +362,8 @@ void TaskPlanner::handle_fsm_events(const FsmOutput &out)
             publish_set_yaw(90);
             break;
         }
-        yaw_settle_deadline_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+        yaw_settle_deadline_ = std::chrono::steady_clock::now() +
+                               std::chrono::milliseconds(static_cast<int>(yaw_settle_delay_seconds_ * 1000.0));
         yaw_settle_pending_ = true;
     }
 }

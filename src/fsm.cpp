@@ -6,9 +6,6 @@
 
 namespace task_planner
 {
-constexpr double kick_preparation_delay_seconds = 2.0;
-constexpr double kick_end_timeout_seconds = 5.0;
-
 namespace
 {
 
@@ -156,12 +153,18 @@ PassReceiveInput make_pass_receive_input(const FsmInput &in, const FsmParams &pa
     receive_in.approach_standoff = params.pass_approach_standoff;
     receive_in.field_length = params.field_length;
     receive_in.field_width = params.field_width;
+    receive_in.target_stable_distance = params.receive_target_stable_distance;
+    receive_in.target_stable_frames = params.receive_target_stable_frames;
     return receive_in;
 }
 
 } // namespace
 
-TaskFsm::TaskFsm(const FsmParams &params) : params_(params)
+TaskFsm::TaskFsm(const FsmParams &params)
+    : params_(params),
+      vision_aligner_(params_.vision_alignment),
+      walk_limiter_(params_.walk_max_translation_change_per_second,
+                    params_.walk_max_yaw_change_per_second)
 {
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
         !std::isfinite(params_.pass_receive_timeout) || params_.pass_receive_timeout < 0.0 ||
@@ -385,7 +388,8 @@ bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_sho
     stop_output(out);
 
     const KickMotionOutput motion = kick_motion_.update({in.now_seconds, in.motion_done}, is_shoot, active_kick_foot_,
-                                                        kick_preparation_delay_seconds, kick_end_timeout_seconds);
+                                                        params_.kick_preparation_delay_seconds,
+                                                        params_.kick_end_timeout_seconds);
     out.reset_motion_done = motion.reset_motion_done;
     out.send_kick = motion.send_kick;
     out.is_shoot = motion.is_shoot;

@@ -1,5 +1,7 @@
 /**:
   ros__parameters:
+    single_robot_mode: false # 단독 테스트 시 true
+
     gamecontroller2master_topic_name: "gamecontroldata"
     master2ik_topic_name: "master2ik"
     navCommand_topic_name: "nav_command"
@@ -23,6 +25,11 @@
     teamDataTx_topic_name: "/TeamData"
     teamDataRx_topic_name: "/Team2Data"
 
+    opponent_goal_x: 4.5
+    opponent_goal_y: 0.0
+    field_length: 9.0
+    field_width: 6.0
+
     ready_target_robot1_x: -1.0
     ready_target_robot1_y: 1.0 # 1이 상단
     ready_target_robot1_theta: 0.0
@@ -30,16 +37,54 @@
     ready_target_robot2_y: -1.0
     ready_target_robot2_theta: 0.0
 
-    single_robot_mode: false # 단독 테스트 시 true
-
     pass_kick_distance: 1.2 # 공 도착점까지 거리(m)
     pass_receiver_front_offset: 0.5 # 공 도착점을 리시버 앞에 두기 위한 거리(m)
     pass_receiver_lane_offset: 0.4 # 리시버가 패스 경로를 비켜서는 거리(m)
     pass_receive_timeout: 3.0
     first_pass_goal_clearance: 1.4
-    opponent_goal_x: 4.5
-    opponent_goal_y: 0.0
-    field_length: 9.0
-    field_width: 6.0
+
     pass_obstacle_clearance: 0.25
     pass_approach_standoff: 0.30
+
+    d_enter: 0.45
+    d_exit: 0.60
+    min_detect_frames: 3
+    max_lost_frames: 15
+    min_align_frames: 5
+
+    kick_preparation_delay_seconds: 2.0
+    kick_end_timeout_seconds: 5.0
+    receive_target_stable_distance: 0.25
+    receive_target_stable_frames: 3
+
+    walk_max_translation_change_per_second: 10.0
+    walk_max_yaw_change_per_second: 4.0
+    vision_timeout: 0.12
+    teammate_data_timeout_seconds: 1.0
+    yaw_settle_delay_seconds: 0.2
+
+    left_motion_kick_number: 6
+    right_motion_kick_number: 3
+    # 오른발 강한 킥	1
+    # 오른발 중간 킥	2
+    # 오른발 약한 킥	3
+    # 왼발 강한 킥	4
+    # 왼발 중간 킥	5
+    # 왼발 약한 킥	6
+
+    vision_left_kick_x: 0.060 # m
+    vision_left_kick_y: 0.065
+    vision_right_kick_x: 0.060
+    vision_right_kick_y: -0.095
+    vision_foot_switch_hysteresis: 0.04
+    vision_tol_x: 0.080
+    vision_tol_y: 0.030
+    vision_tol_yaw: 0.06
+    vision_kp_x: 40.0
+    vision_kp_y: 40.0
+    vision_kp_yaw: 8.0
+    vision_max_vx: 40.0
+    vision_max_vy: 40.0
+    vision_max_vyaw: 4.0
+    vision_minimum_translation_speed: 4.0
+    vision_camera_edge_recovery_speed: 20.0

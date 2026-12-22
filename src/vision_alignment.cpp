@@ -4,13 +4,7 @@
 
 namespace task_planner
 {
-namespace
-{
-
-constexpr double minimum_translation_speed = 4.0;
-constexpr double camera_edge_recovery_speed = 20.0;
-
-double apply_minimum_speed(double speed)
+double apply_minimum_speed(double speed, double minimum_translation_speed)
 {
     if (speed > 0.0 && speed < minimum_translation_speed)
     {
@@ -23,7 +17,23 @@ double apply_minimum_speed(double speed)
     return speed;
 }
 
-} // namespace
+VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
+{
+    left_kick_ = {params.left_kick_x, params.left_kick_y};
+    right_kick_ = {params.right_kick_x, params.right_kick_y};
+    foot_switch_hysteresis_ = params.foot_switch_hysteresis;
+    tol_x_ = params.tol_x;
+    tol_y_ = params.tol_y;
+    tol_yaw_ = params.tol_yaw;
+    kp_x_ = params.kp_x;
+    kp_y_ = params.kp_y;
+    kp_yaw_ = params.kp_yaw;
+    max_vx_ = params.max_vx;
+    max_vy_ = params.max_vy;
+    max_vyaw_ = params.max_vyaw;
+    minimum_translation_speed_ = params.minimum_translation_speed;
+    camera_edge_recovery_speed_ = params.camera_edge_recovery_speed;
+}
 
 void VisionAlignment::reset()
 {
@@ -74,8 +84,8 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
         const double raw_vy = y_ok ? 0.0 : (kp_y_ * err_y);
         const double raw_vyaw = yaw_ok ? 0.0 : (kp_yaw_ * in.yaw_err);
         // clamp(v, min, max): min <= v <= max 범위 제한
-        out.vx = apply_minimum_speed(std::clamp(raw_vx, -max_vx_, max_vx_));
-        out.vy = apply_minimum_speed(std::clamp(raw_vy, -max_vy_, max_vy_));
+        out.vx = apply_minimum_speed(std::clamp(raw_vx, -max_vx_, max_vx_), minimum_translation_speed_);
+        out.vy = apply_minimum_speed(std::clamp(raw_vy, -max_vy_, max_vy_), minimum_translation_speed_);
         out.vyaw = std::clamp(raw_vyaw, -max_vyaw_, max_vyaw_);
     }
 
@@ -95,8 +105,8 @@ AlignOutput VisionAlignment::recover_from_camera_edge(const BallCameraEdges &edg
     // 공이 중앙 쪽으로 오도록
     if (direction_magnitude > 0.0)
     {
-        out.vx = camera_edge_recovery_speed * direction_x / direction_magnitude;
-        out.vy = camera_edge_recovery_speed * direction_y / direction_magnitude;
+        out.vx = camera_edge_recovery_speed_ * direction_x / direction_magnitude;
+        out.vy = camera_edge_recovery_speed_ * direction_y / direction_magnitude;
     }
     return out;
 }

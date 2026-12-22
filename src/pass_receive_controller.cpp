@@ -72,7 +72,8 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         {
             const double target_dx = in.receive_x - candidate_x_;
             const double target_dy = in.receive_y - candidate_y_;
-            const bool same_target = stable_frames_ == 0 || std::hypot(target_dx, target_dy) <= 0.25;
+            const bool same_target =
+                stable_frames_ == 0 || std::hypot(target_dx, target_dy) <= in.target_stable_distance;
             if (same_target)
             {
                 candidate_x_ = in.receive_x;
@@ -87,7 +88,7 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
                 candidate_theta_ = in.receive_heading;
                 stable_frames_ = 1;
             }
-            if (in.pass_complete && stable_frames_ >= 3)
+            if (in.pass_complete && stable_frames_ >= in.target_stable_frames)
             {
                 target_x_ = candidate_x_;
                 target_y_ = candidate_y_;

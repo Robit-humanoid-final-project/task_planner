@@ -47,6 +47,13 @@ struct FsmParams
     int min_detect_frames = 3;
     int max_lost_frames = 15;
     int min_align_frames = 5;
+    double kick_preparation_delay_seconds = 2.0;
+    double kick_end_timeout_seconds = 5.0;
+    double receive_target_stable_distance = 0.25;
+    int receive_target_stable_frames = 3;
+    double walk_max_translation_change_per_second = 10.0;
+    double walk_max_yaw_change_per_second = 4.0;
+    VisionAlignmentParams vision_alignment;
     double pass_kick_distance = 1.3;         // m
     double pass_receiver_front_offset = 0.2; // m
     double pass_receiver_lane_offset = 0.2;  // m
