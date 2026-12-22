@@ -88,6 +88,10 @@ class TaskPlanner : public rclcpp::Node
     std::string set_yaw_m90_topic_name; // 시계
     void publish_set_yaw(int degree);
 
+    rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr set_roll_pitch_pub;
+    std::string set_roll_pitch_topic_name;
+    void publish_set_roll_pitch();
+
     rclcpp::Publisher<teamData>::SharedPtr teamDataTx_pub;
     std::string teamDataTx_topic_name;
     int robot_id_{1};

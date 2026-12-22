@@ -27,6 +27,8 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     set_yaw_90_topic_name = declare_parameter<std::string>("set_yaw_90_topic_name", "/imu/set_yaw_90");
     set_yaw_m90_topic_name = declare_parameter<std::string>("set_yaw_m90_topic_name", "/imu/set_yaw_m90");
 
+    set_roll_pitch_topic_name = declare_parameter<std::string>("set_roll_pitch_topic_name", "/imu/set_pitch_roll");
+
     teamDataTx_topic_name = declare_parameter<std::string>("teamDataTx_topic_name", "/TeamData");
     teamDataRx_topic_name = declare_parameter<std::string>("teamDataRx_topic_name", "/Team2Data");
     robot_id_ = declare_parameter<int>("robot_id", 1);
@@ -76,6 +78,8 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     set_yaw_zero_pub = this->create_publisher<std_msgs::msg::Empty>(set_yaw_zero_topic_name, 10);
     set_yaw_90_pub = this->create_publisher<std_msgs::msg::Empty>(set_yaw_90_topic_name, 10);
     set_yaw_m90_pub = this->create_publisher<std_msgs::msg::Empty>(set_yaw_m90_topic_name, 10);
+
+    set_roll_pitch_pub = this->create_publisher<std_msgs::msg::Empty>(set_roll_pitch_topic_name, 10);
 
     teamDataTx_pub = this->create_publisher<teamData>(teamDataTx_topic_name, 10);
     teamDataRx_sub = this->create_subscription<teamData>(
@@ -216,12 +220,18 @@ void TaskPlanner::publish_vision_command(int comm)
 void TaskPlanner::publish_set_yaw(int degree)
 {
     std_msgs::msg::Empty msg;
+    publish_set_roll_pitch();
     if (degree == 0)
         set_yaw_zero_pub->publish(msg);
     else if (degree == 90)
         set_yaw_90_pub->publish(msg);
     else if (degree == -90)
         set_yaw_m90_pub->publish(msg);
+}
+void TaskPlanner::publish_set_roll_pitch()
+{
+    std_msgs::msg::Empty msg;
+    set_roll_pitch_pub->publish(msg);
 }
 void TaskPlanner::publish_team_data_tx(const teamData &team_data)
 {
