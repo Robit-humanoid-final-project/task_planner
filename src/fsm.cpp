@@ -26,6 +26,7 @@ void stop_output(FsmOutput &out)
     out.vx = 0.0;
     out.vy = 0.0;
     out.vyaw = 0.0;
+    out.vision_mode = 1;
 }
 
 void set_walk_output(FsmOutput &out, double vx, double vy, double vyaw, double flag = 0.0)
