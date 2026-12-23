@@ -329,6 +329,22 @@ void estimate_ball_position(const KickCoordinationInput &in, bool local_ball_ava
     }
 }
 
+bool only_kicker_detects_near_ball(const KickCoordinationInput &in, int locked_kicker_id)
+{
+    const bool teammate_available = in.teammate_data_fresh && in.teammate_playing;
+    const bool teammate_ball_available = teammate_available && in.teammate_ball_detected;
+    if (locked_kicker_id == in.robot_id && in.ball_detected && !teammate_ball_available)
+    {
+        return !ball_far_from_kicker(in.ball_x, in.ball_y, in.robot_x, in.robot_y);
+    }
+    if (locked_kicker_id == in.teammate_robot_id && teammate_ball_available && !in.ball_detected)
+    {
+        return !ball_far_from_kicker(in.teammate_ball_x, in.teammate_ball_y, in.teammate_robot_x,
+                                     in.teammate_robot_y);
+    }
+    return false;
+}
+
 void update_locked_kicker(int &locked_kicker_id, int &last_pass_count, const KickCoordinationInput &in)
 {
     if (last_pass_count < 0)
@@ -339,6 +355,14 @@ void update_locked_kicker(int &locked_kicker_id, int &last_pass_count, const Kic
     {
         if (in.pass_count > last_pass_count && locked_kicker_id != 0)
         {
+            const bool teammate_ball_available =
+                in.teammate_data_fresh && in.teammate_playing && in.teammate_ball_detected;
+            if ((!in.ball_detected && !teammate_ball_available) ||
+                only_kicker_detects_near_ball(in, locked_kicker_id))
+            {
+                // Keep the previous count so a later ball observation can complete the handoff.
+                return;
+            }
             const int pass_count_delta = in.pass_count - last_pass_count;
             if (pass_count_delta % 2 != 0)
             {
@@ -391,6 +415,12 @@ void choose_locked_kicker(int &locked_kicker_id, const KickCoordinationInput &in
 }
 
 } // namespace
+
+bool ball_far_from_kicker(double ball_x, double ball_y, double kicker_x, double kicker_y)
+{
+    const double distance = std::hypot(ball_x - kicker_x, ball_y - kicker_y);
+    return std::isfinite(distance) && distance >= minimum_pass_handoff_distance - 1e-6;
+}
 
 KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kick_distance)
 {

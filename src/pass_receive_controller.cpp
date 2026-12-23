@@ -5,6 +5,15 @@
 namespace task_planner
 {
 
+bool valid_shared_ball_position(bool teammate_data_usable, bool teammate_ball_detected, double x, double y,
+                                double teammate_robot_x, double teammate_robot_y, double field_length,
+                                double field_width)
+{
+    return teammate_data_usable && teammate_ball_detected && std::isfinite(x) && std::isfinite(y) &&
+           std::abs(x) <= field_length * 0.5 && std::abs(y) <= field_width * 0.5 &&
+           ball_far_from_kicker(x, y, teammate_robot_x, teammate_robot_y);
+}
+
 void PassReceiveController::reset()
 {
     wait_started_at_ = -1.0;
@@ -34,6 +43,10 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
 {
     PassReceiveOutput out;
 
+    const bool teammate_ball_valid =
+        valid_shared_ball_position(in.teammate_data_usable, in.teammate_ball_detected, in.teammate_ball_global_x,
+                                   in.teammate_ball_global_y, in.teammate_robot_global_x, in.teammate_robot_global_y,
+                                   in.field_length, in.field_width);
     if (in.teammate_is_passing && in.valid_ball_position)
     {
         ball_confirmed_ = true;
@@ -43,7 +56,7 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         wait_started_at_ = in.now_seconds;
     }
 
-    if (in.pass_complete && ball_confirmed_)
+    if (in.pass_complete && (ball_confirmed_ || teammate_ball_valid))
     {
         ball_confirmed_ = false;
         wait_started_at_ = -1.0;
@@ -161,17 +174,16 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         fallback_y = in.robot_global_y + ball_dy;
         fallback_valid = std::isfinite(fallback_x) && std::isfinite(fallback_y);
     }
+    else if (teammate_ball_valid)
+    {
+        fallback_x = in.teammate_ball_global_x;
+        fallback_y = in.teammate_ball_global_y;
+        fallback_valid = true;
+    }
     else if (in.ball_available && std::isfinite(in.kick_origin_x) && std::isfinite(in.kick_origin_y))
     {
         fallback_x = in.kick_origin_x;
         fallback_y = in.kick_origin_y;
-        fallback_valid = true;
-    }
-    else if (in.teammate_data_usable && in.teammate_ball_detected && std::isfinite(in.teammate_ball_global_x) &&
-             std::isfinite(in.teammate_ball_global_y))
-    {
-        fallback_x = in.teammate_ball_global_x;
-        fallback_y = in.teammate_ball_global_y;
         fallback_valid = true;
     }
 

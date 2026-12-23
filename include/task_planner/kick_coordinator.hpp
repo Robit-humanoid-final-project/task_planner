@@ -11,6 +11,10 @@ struct FieldPoint
     double y{0.0};
 };
 
+inline constexpr double minimum_pass_handoff_distance = 0.7;
+
+bool ball_far_from_kicker(double ball_x, double ball_y, double kicker_x, double kicker_y);
+
 struct KickCoordinationInput
 {
     int robot_id{1};

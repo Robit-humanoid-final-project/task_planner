@@ -27,6 +27,8 @@ struct PassReceiveInput
     bool teammate_ball_detected{false};
     double teammate_ball_global_x{0.0};
     double teammate_ball_global_y{0.0};
+    double teammate_robot_global_x{0.0};
+    double teammate_robot_global_y{0.0};
     int teammate_pass_count{0};
 
     int pass_count{0};
@@ -54,6 +56,10 @@ struct PassReceiveOutput
     double navigation_y{0.0};
     double navigation_theta{0.0};
 };
+
+bool valid_shared_ball_position(bool teammate_data_usable, bool teammate_ball_detected, double x, double y,
+                                double teammate_robot_x, double teammate_robot_y, double field_length,
+                                double field_width);
 
 class PassReceiveController
 {
