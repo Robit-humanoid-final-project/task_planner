@@ -2,10 +2,12 @@
   ros__parameters:
     single_robot_mode: false # 단독 테스트 시 true
 
+    # topic
     gamecontroller2master_topic_name: "gamecontroldata"
     master2ik_topic_name: "master2ik"
     navCommand_topic_name: "nav_command"
     navFeedback_topic_name: "nav_feedback"
+
     visionCommand_topic_name: "vision_command"
     visionFeedback_topic_name: "vision_feedback"
     vision_observ_topic_name: "/vision_packages"
@@ -25,50 +27,53 @@
     teamDataTx_topic_name: "/TeamData"
     teamDataRx_topic_name: "/Team2Data"
 
+    # field, navigation
     opponent_goal_x: 4.5
     opponent_goal_y: 0.0
     field_length: 9.0
     field_width: 6.0
 
-    nav_pos_tolerance: 0.15 # m, 접근/수신 등 일반 내비게이션
-    nav_theta_tolerance: 0.20 # rad
-    ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정
-    ready_nav_theta_tolerance: 0.15 # rad
+    nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
+    nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
+    ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정 허용 범위
+    ready_nav_theta_tolerance: 0.15 # rad, READY theta 허용 범위
+    # 1이 상단
     ready_target_robot1_x: -1.0
-    ready_target_robot1_y: 1.0 # 1이 상단
+    ready_target_robot1_y: 1.0
     ready_target_robot1_theta: 0.0
     ready_target_robot2_x: -1.0
     ready_target_robot2_y: -1.0
     ready_target_robot2_theta: 0.0
 
-    pass_kick_distance: 2.0 # 공 도착점까지 거리(m)
-    pass_receiver_distance: 0.60
-    pass_receiver_lane_offset: 0.5
-    pass_receive_timeout: 3.0
-    first_pass_goal_clearance: 1.4
-
-    pass_obstacle_clearance: 0.35
-    pass_approach_standoff: 0.30
-
-    d_enter: 0.45
-    d_exit: 0.60
+    # vision
+    vision_timeout: 0.12 # vision fresh 판단 기준
+    d_enter: 0.45 # ALIGN 진입 기준
+    d_exit: 0.60 # 탈출 기준
     min_detect_frames: 3
     max_lost_frames: 15
     min_align_frames: 5
 
-    kick_delay_seconds: 2.0
-    kick_end_timeout_seconds: 5.0
+    # pass, udp
+    pass_kick_distance: 2.0
+    pass_receiver_distance: 0.60
+    pass_receiver_lane_offset: 0.60 # 패스 경로에서 수직거리 offset 이상인 곳만 receiver 좌표 후보 허용
+    pass_receive_timeout: 3.0
+    first_pass_goal_clearance: 1.4
+    pass_obstacle_clearance: 0.35
+    pass_approach_standoff: 0.30
+    teammate_data_timeout_seconds: 1.0
     receive_target_stable_distance: 0.25
     receive_target_stable_frames: 3
 
+    # 보행
     walk_max_translation_change_per_second: 10.0
     walk_max_yaw_change_per_second: 4.0
     walk_zero_yaw_command: 0.0000 # 보행 출력에서 0 대신 보낼 yaw 값 (IK 자동 yaw 보정 비활성화용), 0.0051
-    kick_entry_yaw_tolerance: 0.0000 # 킥 진입 시 마지막 제한된 yaw 명령의 절댓값 허용치, 0.0052
-    vision_timeout: 0.12
-    teammate_data_timeout_seconds: 1.0
-    yaw_settle_delay_seconds: 0.2
 
+    # kick
+    kick_entry_yaw_tolerance: 0.0000 # 킥 진입 시 마지막 제한된 yaw 명령의 절댓값 허용치, 0.0052
+    kick_delay_seconds: 2.0 # kick 발행 전, 후 대기 시간(넘어짐 방지)
+    kick_end_timeout_seconds: 5.0
     left_motion_kick_number: 6
     right_motion_kick_number: 3
     # 오른발 강한 킥	1
@@ -78,25 +83,34 @@
     # 왼발 중간 킥	5
     # 왼발 약한 킥	6
 
+    # IMU 대기
+    yaw_settle_delay_seconds: 0.2
+
+    # 비전 정렬
     vision_left_kick_x: 0.060 # m
     vision_left_kick_y: 0.065
     vision_right_kick_x: 0.060
     vision_right_kick_y: -0.095
     vision_foot_switch_hysteresis: 0.04
-    vision_tol_x: 0.075
-    vision_tol_y: 0.035
+
+    vision_tol_x: 0.080
+    vision_tol_y: 0.040
     vision_tol_yaw: 0.1 # ~= +- 5.7 degree
+
     vision_kp_x: 40.0
     vision_kp_y: 40.0
     vision_kp_yaw: 10.0
+
     vision_max_vx: 40.0
     vision_max_vy: 40.0
     vision_max_vyaw: 4.0
+
     vision_yaw_align_threshold: 0.18 # rad, x, y, yaw 종합 정렬 기준 임계점
     vision_yaw_center_x: 0.14
     vision_yaw_center_y: 0.0
     vision_yaw_center_tol_x: 0.04 # m, yaw 시작 전 중심 허용 오차
     vision_yaw_center_tol_y: 0.075
-    vision_yaw_center_exit_margin: 0.02 # m, 중심 이탈 판정에 추가할 여유
-    vision_minimum_translation_speed: 6.0
+    vision_yaw_center_exit_margin: 0.02 # m, 중심 이탈 히스테리시스
+
+    vision_minimum_translation_speed: 6.0 # vision 정렬 x, y 최솟값
     vision_camera_edge_recovery_speed: 20.0

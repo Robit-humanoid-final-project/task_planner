@@ -9,12 +9,14 @@ void PassReceiveController::reset()
 {
     wait_started_at_ = -1.0;
     timed_out_ = false;
+    ball_confirmed_ = false;
+
     target_frozen_ = false;
     target_initialized_ = false;
-    ball_confirmed_ = false;
     target_x_ = 0.0;
     target_y_ = 0.0;
     target_theta_ = 0.0;
+
     candidate_x_ = 0.0;
     candidate_y_ = 0.0;
     candidate_theta_ = 0.0;

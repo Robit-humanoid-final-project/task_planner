@@ -1,9 +1,11 @@
 #include "task_planner/vision_alignment.hpp"
+
 #include <algorithm>
 #include <cmath>
 
 namespace task_planner
 {
+
 double apply_minimum_speed(double speed, double minimum_translation_speed)
 {
     if (speed > 0.0 && speed < minimum_translation_speed)
@@ -45,29 +47,6 @@ void VisionAlignment::reset()
 {
     selected_foot_ = KickFoot::NONE;
     yaw_centered_ = false;
-}
-
-KickFoot VisionAlignment::selectFoot(double ball_y)
-{
-    // 찰 발 선택
-    if (selected_foot_ == KickFoot::NONE)
-    {
-        // TODO: 경기장 좌표, 장애물 위치 고려해서 상위 조건으로
-        selected_foot_ = (ball_y >= 0.0) ? KickFoot::LEFT : KickFoot::RIGHT;
-        return selected_foot_;
-    }
-
-    // 발이 정해진 상태에서는 임계값 이상 넘어갈 때만 전환
-    if (selected_foot_ == KickFoot::LEFT && ball_y < -foot_switch_hysteresis_)
-    {
-        selected_foot_ = KickFoot::RIGHT;
-    }
-    else if (selected_foot_ == KickFoot::RIGHT && ball_y > foot_switch_hysteresis_)
-    {
-        selected_foot_ = KickFoot::LEFT;
-    }
-
-    return selected_foot_;
 }
 
 AlignOutput VisionAlignment::compute(const AlignInput &in)
@@ -141,6 +120,29 @@ AlignOutput VisionAlignment::recover_from_camera_edge(const BallCameraEdges &edg
         out.vy = camera_edge_recovery_speed_ * direction_y / direction_magnitude;
     }
     return out;
+}
+
+KickFoot VisionAlignment::selectFoot(double ball_y)
+{
+    // 찰 발 선택
+    if (selected_foot_ == KickFoot::NONE)
+    {
+        // TODO: 경기장 좌표, 장애물 위치 고려해서 상위 조건으로
+        selected_foot_ = (ball_y >= 0.0) ? KickFoot::LEFT : KickFoot::RIGHT;
+        return selected_foot_;
+    }
+
+    // 발이 정해진 상태에서는 임계값 이상 넘어갈 때만 전환
+    if (selected_foot_ == KickFoot::LEFT && ball_y < -foot_switch_hysteresis_)
+    {
+        selected_foot_ = KickFoot::RIGHT;
+    }
+    else if (selected_foot_ == KickFoot::RIGHT && ball_y > foot_switch_hysteresis_)
+    {
+        selected_foot_ = KickFoot::LEFT;
+    }
+
+    return selected_foot_;
 }
 
 } // namespace task_planner

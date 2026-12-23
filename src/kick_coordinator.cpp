@@ -23,6 +23,7 @@ double distance_to_segment(const FieldPoint &point, const FieldPoint &start, con
     const double closest_y = start.y + projection * dy;
     return std::hypot(point.x - closest_x, point.y - closest_y);
 }
+
 // 경기장(안전마진 포함) 내 좌표인지 여부
 bool inside_field(const FieldPoint &point, const KickCoordinationInput &in)
 {
@@ -30,6 +31,7 @@ bool inside_field(const FieldPoint &point, const KickCoordinationInput &in)
     const double half_width = in.field_width / 2.0 - in.obstacle_clearance;
     return half_length > 0.0 && half_width > 0.0 && std::abs(point.x) <= half_length && std::abs(point.y) <= half_width;
 }
+
 // 경로에 장애물이 있는지 없는지 여부
 bool clear_of_obstacles(const FieldPoint &start, const FieldPoint &end, const KickCoordinationInput &in)
 {
@@ -37,12 +39,14 @@ bool clear_of_obstacles(const FieldPoint &start, const FieldPoint &end, const Ki
         return distance_to_segment(obstacle, start, end) >= in.obstacle_clearance;
     });
 }
+
 bool safe_pass_lane(const FieldPoint &ball, const FieldPoint &target, const FieldPoint &approach,
                     const KickCoordinationInput &in)
 {
     return inside_field(target, in) && inside_field(approach, in) && clear_of_obstacles(ball, target, in) &&
            clear_of_obstacles(approach, approach, in);
 }
+
 bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint &landing, double pass_heading,
                               double current_receiver_x, double current_receiver_y, FieldPoint &receiver_position)
 {
@@ -177,6 +181,7 @@ bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint 
     }
     return std::isfinite(best_distance);
 }
+
 // 패스 목표 탐색
 bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, double receiver_y, double ball_x,
                         double ball_y, double kick_distance, double &heading, double &target_x, double &target_y)

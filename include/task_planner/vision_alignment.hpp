@@ -16,20 +16,20 @@ struct FootOffset
     double y{0.0};
 };
 
-struct AlignInput
-{
-    double ball_x{0.0};
-    double ball_y{0.0};
-    double yaw_err{0.0};
-    double now_seconds{0.0};
-};
-
 struct BallCameraEdges
 {
     bool top{false};
     bool bottom{false};
     bool left{false};
     bool right{false};
+};
+
+struct AlignInput
+{
+    double ball_x{0.0};
+    double ball_y{0.0};
+    double yaw_err{0.0};
+    double now_seconds{0.0};
 };
 
 struct AlignOutput
@@ -48,21 +48,26 @@ struct VisionAlignmentParams
     double right_kick_x{0.060};
     double right_kick_y{-0.095};
     double foot_switch_hysteresis{0.04};
+
     double tol_x{0.080};
     double tol_y{0.030};
     double tol_yaw{0.06};
+
     double kp_x{40.0};
     double kp_y{40.0};
     double kp_yaw{8.0};
+
     double max_vx{40.0};
     double max_vy{40.0};
     double max_vyaw{4.0};
     double yaw_align_threshold{0.12};
+
     double yaw_center_x{0.012};
     double yaw_center_y{0.0};
     double yaw_center_tol_x{0.04};
     double yaw_center_tol_y{0.04};
     double yaw_center_exit_margin{0.02};
+
     double minimum_translation_speed{4.0};
     double camera_edge_recovery_speed{20.0};
 };
@@ -84,6 +89,7 @@ class VisionAlignment
     KickFoot selectFoot(double ball_y);
     KickFoot selected_foot_{KickFoot::NONE};
     bool yaw_centered_{false};
+
     // 킥 목표 오프셋
     FootOffset left_kick_{0.060, 0.065}; // m
     FootOffset right_kick_{0.060, -0.095};
@@ -103,11 +109,13 @@ class VisionAlignment
     double max_vy_{40.0};
     double max_vyaw_{4.0};
     double yaw_align_threshold_{0.12};
+
     double yaw_center_x_{0.012};
     double yaw_center_y_{0.0};
     double yaw_center_tol_x_{0.04};
     double yaw_center_tol_y_{0.04};
     double yaw_center_exit_margin_{0.02};
+
     double minimum_translation_speed_{4.0};
     double camera_edge_recovery_speed_{20.0};
 };

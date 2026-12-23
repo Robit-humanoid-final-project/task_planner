@@ -45,45 +45,67 @@ struct FsmParams
         float theta;
     };
 
+    bool single_robot_mode = false;
+
+    float nav_pos_tolerance = default_nav_pos_tolerance;     // m
+    float nav_theta_tolerance = default_nav_theta_tolerance; // rad
+    float ready_nav_pos_tolerance = 0.10f;                   // m
+    float ready_nav_theta_tolerance = 0.15f;                 // rad
+    ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};
+    ReadyTarget ready_target_robot2{-1.0f, -1.0f, 0.0f};
+
+    double opponent_goal_x = 4.5;
+    double opponent_goal_y = 0.0;
+    double field_length = 9.0;
+    double field_width = 6.0;
+
+    double pass_kick_distance = 1.3;                   // m
+    double pass_receiver_distance = 0.6;               // m
+    double pass_receiver_front_offset = 0.2;           // m
+    double pass_receiver_lane_offset = 0.5;            // m
+    double pass_receiver_lane_switch_threshold = 0.25; // m
+    double pass_receive_timeout = 5.0;                 // s
+    double first_pass_goal_clearance = 1.3;            // m
+    double pass_obstacle_clearance = 0.25;
+    double pass_approach_standoff = 0.30;
+
     double d_enter = 0.45; // APPROACH -> ALIGN 진입 거리 (m) (히스테리시스 적용)
     double d_exit = 0.60;  // ALIGN -> APPROACH 이탈 거리 (m)
     int min_detect_frames = 3;
     int max_lost_frames = 15;
     int min_align_frames = 5;
+
     double kick_delay_seconds = 2.0;
     double kick_end_timeout_seconds = 5.0;
+    double kick_entry_yaw_tolerance = 0.0052;
+
     double receive_target_stable_distance = 0.25;
     int receive_target_stable_frames = 3;
+
     double walk_max_translation_change_per_second = 10.0;
     double walk_max_yaw_change_per_second = 4.0;
     double walk_zero_yaw_command = 0.0051;
-    double kick_entry_yaw_tolerance = 0.0052;
-    VisionAlignmentParams vision_alignment;
-    double pass_kick_distance = 1.3;         // m
-    double pass_receiver_distance = 0.6;     // m
-    double pass_receiver_front_offset = 0.2; // m
-    double pass_receiver_lane_offset = 0.5;  // m
-    double pass_receiver_lane_switch_threshold = 0.25; // m
-    double pass_receive_timeout = 5.0;       // s
-    double first_pass_goal_clearance = 1.3;  // m
-    double opponent_goal_x = 4.5;
-    double opponent_goal_y = 0.0;
-    double field_length = 9.0;
-    double field_width = 6.0;
-    double pass_obstacle_clearance = 0.25;
-    double pass_approach_standoff = 0.30;
-    bool single_robot_mode = false;
-    float nav_pos_tolerance = default_nav_pos_tolerance;     // m
-    float nav_theta_tolerance = default_nav_theta_tolerance; // rad
-    float ready_nav_pos_tolerance = 0.10f;                   // m
-    float ready_nav_theta_tolerance = 0.15f;                 // rad
 
-    ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};
-    ReadyTarget ready_target_robot2{-1.0f, -1.0f, 0.0f};
+    VisionAlignmentParams vision_alignment;
+};
+
+struct NavCmdOut
+{
+    bool enable = false;
+    float x = 0.0f;
+    float y = 0.0f;
+    float theta = 0.0f;
+    float pos_tol = default_nav_pos_tolerance;     // m
+    float theta_tol = default_nav_theta_tolerance; // rad
+    bool forbid_right_half = false;
+    bool avoid_ball = false;
 };
 
 struct FsmInput
 {
+    int robot_id = 1;
+    double now_seconds = 0.0;
+
     int gc_state = 0;   // INITIAL: 0, READY: 1, SET: 2, PLAYING: 3, FINISHED: 4
     int gc_penalty = 0; // 0: NONE, 1: obstacle contact, 2: leaving field, 3: fallen
     bool nav_arrived = false;
@@ -101,16 +123,20 @@ struct FsmInput
     float ball_global_x = 0.0f;
     float ball_global_y = 0.0f;
     std::vector<FieldPoint> obstacles;
-    float teammate_global_theta = 0.0f;
-    float teammate_robot_global_x = 0.0f;
-    float teammate_robot_global_y = 0.0f;
-    int robot_id = 1;
+
     bool teammate_data_fresh = false;
+    int teammate_robot_id = 2;
     int teammate_main_state = 0;
     int teammate_sub_state = 0;
     bool teammate_penalty_active = false;
-    int teammate_robot_id = 2;
     int teammate_pass_count = 0;
+    float teammate_global_theta = 0.0f;
+    float teammate_robot_global_x = 0.0f;
+    float teammate_robot_global_y = 0.0f;
+    bool teammate_ball_detected = false;
+    double teammate_ball_global_x = 0.0;
+    double teammate_ball_global_y = 0.0;
+
     bool teammate_coordination_valid = false;
     int teammate_kicker_id = 0;
     double teammate_kick_origin_x = 0.0;
@@ -121,22 +147,6 @@ struct FsmInput
     bool teammate_pass_landing_valid = false;
     double teammate_pass_landing_x = 0.0;
     double teammate_pass_landing_y = 0.0;
-    bool teammate_ball_detected = false;
-    double teammate_ball_global_x = 0.0;
-    double teammate_ball_global_y = 0.0;
-    double now_seconds = 0.0;
-};
-
-struct NavCmdOut
-{
-    bool enable = false;
-    float x = 0.0f;
-    float y = 0.0f;
-    float theta = 0.0f;
-    float pos_tol = default_nav_pos_tolerance;     // m
-    float theta_tol = default_nav_theta_tolerance; // rad
-    bool forbid_right_half = false;
-    bool avoid_ball = false;
 };
 
 struct FsmOutput
@@ -164,9 +174,11 @@ struct FsmOutput
     int kicker_id = 0;
     double kick_origin_x = 0.0;
     double kick_origin_y = 0.0;
+
     bool receive_target_valid = false;
     double receive_target_x = 0.0;
     double receive_target_y = 0.0;
+
     bool pass_landing_valid = false;
     double pass_landing_x = 0.0;
     double pass_landing_y = 0.0;
@@ -212,24 +224,28 @@ class TaskFsm
         bool valid_ball_for_navigation{false};
         bool valid_ball_for_tracking{false};
         bool valid_global_robot_pose{false};
+
         bool teammate_data_usable{false};
         bool teammate_is_playing{false};
         bool teammate_is_passing{false};
         bool backup_coordinator{false};
+
         KickDecision kick_decision;
     };
 
     void change_main_state(MainState next_main, const FsmInput &in, FsmOutput &out);
     void change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out);
     bool update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot);
+
     void handle_playing(const FsmInput &in, FsmOutput &out);
     PlayingContext make_playing_context(const FsmInput &in, FsmOutput &out);
     bool handle_camera_edge(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void update_ball_tracking(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     bool handle_play_transitions(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void handle_play_sub_state(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_pass_wait(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     bool handle_support(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
-    void handle_play_sub_state(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+
     void set_approach_command(FsmOutput &out, const KickDecision &kick_decision);
     void handle_search(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_approach(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
@@ -237,6 +253,7 @@ class TaskFsm
     void handle_pass_kick(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_shoot_kick(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_receive(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+
     void limit_walk_command(FsmOutput &out, const FsmInput &in);
 
     FsmParams params_;
@@ -253,12 +270,14 @@ class TaskFsm
     bool has_game_started_{false};
     int current_penalty_{0};
     int previous_penalty_{0};
+
     int pass_count_{0};
     KickFoot active_kick_foot_{KickFoot::RIGHT};
 
     int detect_count_{0};
     int lost_count_{0};
     int align_count_{0};
+
     double pass_wait_started_at_{-1.0};
     double last_walk_update_seconds_{0.0};
     bool has_last_walk_update_{false};
