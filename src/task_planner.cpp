@@ -68,7 +68,7 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.min_detect_frames = declare_parameter<int>("min_detect_frames", 3);
     fsm_params.max_lost_frames = declare_parameter<int>("max_lost_frames", 15);
     fsm_params.min_align_frames = declare_parameter<int>("min_align_frames", 5);
-    fsm_params.kick_preparation_delay_seconds = declare_parameter<double>("kick_preparation_delay_seconds", 2.0);
+    fsm_params.kick_delay_seconds = declare_parameter<double>("kick_delay_seconds", 2.0);
     fsm_params.kick_end_timeout_seconds = declare_parameter<double>("kick_end_timeout_seconds", 5.0);
     fsm_params.receive_target_stable_distance = declare_parameter<double>("receive_target_stable_distance", 0.25);
     fsm_params.receive_target_stable_frames = declare_parameter<int>("receive_target_stable_frames", 3);

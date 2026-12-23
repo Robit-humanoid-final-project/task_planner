@@ -50,7 +50,7 @@ struct FsmParams
     int min_detect_frames = 3;
     int max_lost_frames = 15;
     int min_align_frames = 5;
-    double kick_preparation_delay_seconds = 2.0;
+    double kick_delay_seconds = 2.0;
     double kick_end_timeout_seconds = 5.0;
     double receive_target_stable_distance = 0.25;
     int receive_target_stable_frames = 3;
@@ -227,8 +227,8 @@ class TaskFsm
     void handle_search(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_approach(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_align(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
-    void handle_pass_kick(const FsmInput &in, FsmOutput &out);
-    void handle_shoot_kick(const FsmInput &in, FsmOutput &out);
+    void handle_pass_kick(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void handle_shoot_kick(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_receive(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void limit_walk_command(FsmOutput &out, const FsmInput &in);
 

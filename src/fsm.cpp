@@ -177,6 +177,8 @@ TaskFsm::TaskFsm(const FsmParams &params)
 {
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
         !std::isfinite(params_.pass_receive_timeout) || params_.pass_receive_timeout < 0.0 ||
+        !std::isfinite(params_.kick_delay_seconds) || params_.kick_delay_seconds < 0.0 ||
+        !std::isfinite(params_.kick_end_timeout_seconds) || params_.kick_end_timeout_seconds < 0.0 ||
         !std::isfinite(params_.walk_zero_yaw_command) || params_.walk_zero_yaw_command < 0.0 ||
         !std::isfinite(params_.kick_entry_yaw_tolerance) ||
         params_.kick_entry_yaw_tolerance < params_.walk_zero_yaw_command ||
@@ -416,7 +418,7 @@ bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_sho
 
     const KickMotionOutput motion =
         kick_motion_.update({in.now_seconds, in.motion_done}, is_shoot, active_kick_foot_,
-                            params_.kick_preparation_delay_seconds, params_.kick_end_timeout_seconds);
+                            params_.kick_delay_seconds, params_.kick_end_timeout_seconds);
     out.reset_motion_done = motion.reset_motion_done;
     out.send_kick = motion.send_kick;
     out.is_shoot = motion.is_shoot;
@@ -673,10 +675,10 @@ void TaskFsm::handle_play_sub_state(const FsmInput &in, FsmOutput &out, const Pl
         handle_align(in, out, context);
         break;
     case PlaySubState::PASS_KICK:
-        handle_pass_kick(in, out);
+        handle_pass_kick(in, out, context);
         break;
     case PlaySubState::SHOOT_KICK:
-        handle_shoot_kick(in, out);
+        handle_shoot_kick(in, out, context);
         break;
     case PlaySubState::RECEIVE:
         handle_receive(in, out, context);
@@ -821,7 +823,7 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     }
 }
 
-void TaskFsm::handle_pass_kick(const FsmInput &in, FsmOutput &out)
+void TaskFsm::handle_pass_kick(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
 {
     if (update_kick_motion(in, out, false))
     {
@@ -834,15 +836,19 @@ void TaskFsm::handle_pass_kick(const FsmInput &in, FsmOutput &out)
         {
             pass_count_ = 0;
             change_play_sub_state(PlaySubState::SEARCH, in, out);
+            out.send_walk = false;
+            handle_search(in, out, context);
         }
     }
 }
 
-void TaskFsm::handle_shoot_kick(const FsmInput &in, FsmOutput &out)
+void TaskFsm::handle_shoot_kick(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
 {
     if (update_kick_motion(in, out, true))
     {
         change_play_sub_state(PlaySubState::SEARCH, in, out);
+        out.send_walk = false;
+        handle_search(in, out, context);
     }
 }
 

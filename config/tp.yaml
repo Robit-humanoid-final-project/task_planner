@@ -57,7 +57,7 @@
     max_lost_frames: 15
     min_align_frames: 5
 
-    kick_preparation_delay_seconds: 2.0
+    kick_delay_seconds: 2.0
     kick_end_timeout_seconds: 5.0
     receive_target_stable_distance: 0.25
     receive_target_stable_frames: 3
@@ -75,7 +75,7 @@
     # 오른발 강한 킥	1
     # 오른발 중간 킥	2
     # 오른발 약한 킥	3
-    # 왼발 강한 킥	4
+    # 왼발 강한 킥  4
     # 왼발 중간 킥	5
     # 왼발 약한 킥	6
 

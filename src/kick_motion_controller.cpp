@@ -7,11 +7,12 @@ void KickMotionController::reset(double now_seconds)
 {
     prepare_started_at_ = now_seconds;
     kick_started_at_ = -1.0;
+    finished_at_ = -1.0;
     command_sent_ = false;
 }
 
 KickMotionOutput KickMotionController::update(const KickMotionInput &in, bool is_shoot, KickFoot foot,
-                                              double preparation_delay_seconds, double end_timeout_seconds)
+                                              double kick_delay_seconds, double end_timeout_seconds)
 {
     KickMotionOutput out;
     out.is_shoot = is_shoot;
@@ -19,7 +20,7 @@ KickMotionOutput KickMotionController::update(const KickMotionInput &in, bool is
 
     if (!command_sent_)
     {
-        if (in.now_seconds - prepare_started_at_ >= preparation_delay_seconds)
+        if (in.now_seconds - prepare_started_at_ >= kick_delay_seconds)
         {
             out.reset_motion_done = true;
             out.send_kick = true;
@@ -29,13 +30,21 @@ KickMotionOutput KickMotionController::update(const KickMotionInput &in, bool is
         return out;
     }
 
-    if (in.motion_done)
+    if (finished_at_ < 0.0)
     {
-        out.completed = true;
+        if (in.motion_done)
+        {
+            finished_at_ = in.now_seconds;
+        }
+        else if (in.now_seconds - kick_started_at_ >= end_timeout_seconds)
+        {
+            finished_at_ = in.now_seconds;
+            out.end_timed_out = true;
+        }
     }
-    else if (in.now_seconds - kick_started_at_ >= end_timeout_seconds)
+
+    if (finished_at_ >= 0.0 && in.now_seconds - finished_at_ >= kick_delay_seconds)
     {
-        out.end_timed_out = true;
         out.completed = true;
     }
     return out;
