@@ -271,7 +271,7 @@ void TaskPlanner::publish_vision_command(int comm)
 void TaskPlanner::publish_set_yaw(int degree)
 {
     std_msgs::msg::Empty msg;
-    publish_set_roll_pitch();
+    // publish_set_roll_pitch();
     if (degree == 0)
         set_yaw_zero_pub->publish(msg);
     else if (degree == 90)
