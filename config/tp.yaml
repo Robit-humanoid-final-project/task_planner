@@ -93,9 +93,12 @@
     vision_right_kick_y: -0.095
     vision_foot_switch_hysteresis: 0.04
 
-    vision_tol_x: 0.080
-    vision_tol_y: 0.040
+    vision_tol_x: 0.075
+    vision_tol_y: 0.035
     vision_tol_yaw: 0.1 # ~= +- 5.7 degree
+    vision_align_exit_margin_x: 0.01 # m, align 유지 히스테리시스
+    vision_align_exit_margin_y: 0.01
+    vision_align_exit_margin_yaw: 0.02 # rad
 
     vision_kp_x: 40.0
     vision_kp_y: 40.0

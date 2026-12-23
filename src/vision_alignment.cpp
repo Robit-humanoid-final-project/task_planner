@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace task_planner
 {
@@ -21,12 +22,22 @@ double apply_minimum_speed(double speed, double minimum_translation_speed)
 
 VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
 {
+    if (!std::isfinite(params.align_exit_margin_x) || params.align_exit_margin_x < 0.0 ||
+        !std::isfinite(params.align_exit_margin_y) || params.align_exit_margin_y < 0.0 ||
+        !std::isfinite(params.align_exit_margin_yaw) || params.align_exit_margin_yaw < 0.0)
+    {
+        throw std::invalid_argument("vision alignment exit margins must be finite and non-negative");
+    }
+
     left_kick_ = {params.left_kick_x, params.left_kick_y};
     right_kick_ = {params.right_kick_x, params.right_kick_y};
     foot_switch_hysteresis_ = params.foot_switch_hysteresis;
     tol_x_ = params.tol_x;
     tol_y_ = params.tol_y;
     tol_yaw_ = params.tol_yaw;
+    align_exit_margin_x_ = params.align_exit_margin_x;
+    align_exit_margin_y_ = params.align_exit_margin_y;
+    align_exit_margin_yaw_ = params.align_exit_margin_yaw;
     kp_x_ = params.kp_x;
     kp_y_ = params.kp_y;
     kp_yaw_ = params.kp_yaw;
@@ -47,6 +58,13 @@ void VisionAlignment::reset()
 {
     selected_foot_ = KickFoot::NONE;
     yaw_centered_ = false;
+    clear_alignment();
+}
+
+void VisionAlignment::clear_alignment()
+{
+    aligned_ = false;
+    aligned_foot_ = KickFoot::NONE;
 }
 
 AlignOutput VisionAlignment::compute(const AlignInput &in)
@@ -63,6 +81,26 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     const bool y_ok = std::abs(err_y) <= tol_y_;
     const bool yaw_ok = std::abs(in.yaw_err) <= tol_yaw_;
     const bool within_tolerance = x_ok && y_ok && yaw_ok;
+    if (aligned_ && aligned_foot_ != out.foot)
+    {
+        clear_alignment();
+    }
+    if (within_tolerance)
+    {
+        aligned_ = true;
+        aligned_foot_ = out.foot;
+    }
+    else if (aligned_)
+    {
+        const bool x_retained = err_x >= -align_exit_margin_x_ && err_x <= tol_x_ + align_exit_margin_x_;
+        const bool y_retained = std::abs(err_y) <= tol_y_ + align_exit_margin_y_;
+        const bool yaw_retained = std::abs(in.yaw_err) <= tol_yaw_ + align_exit_margin_yaw_;
+        if (!x_retained || !y_retained || !yaw_retained)
+        {
+            clear_alignment();
+        }
+    }
+
     const double center_err_x = in.ball_x - yaw_center_x_;
     const double center_err_y = in.ball_y - yaw_center_y_;
     const bool center_x_ok = std::abs(center_err_x) <= yaw_center_tol_x_;
@@ -76,6 +114,13 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
              std::abs(center_err_y) > yaw_center_tol_y_ + yaw_center_exit_margin_)
     {
         yaw_centered_ = false;
+    }
+
+    if (aligned_)
+    {
+        // 히스테리시스 내에서 aligned = true
+        out.is_aligned = true;
+        return out;
     }
 
     if (!yaw_ok && std::abs(in.yaw_err) > yaw_align_threshold_)
@@ -99,9 +144,6 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
         out.vy = apply_minimum_speed(std::clamp(raw_vy, -max_vy_, max_vy_), minimum_translation_speed_);
         out.vyaw = std::clamp(raw_vyaw, -max_vyaw_, max_vyaw_);
     }
-
-    out.is_aligned =
-        within_tolerance && std::abs(out.vx) <= 1e-6 && std::abs(out.vy) <= 1e-6 && std::abs(out.vyaw) <= 1e-6;
 
     return out;
 }

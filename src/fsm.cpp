@@ -356,6 +356,10 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
 
 void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out)
 {
+    if (play_sub_state_ == PlaySubState::ALIGN && next_sub != PlaySubState::ALIGN)
+    {
+        vision_aligner_.clear_alignment();
+    }
     play_sub_state_ = next_sub;
     align_count_ = 0;
 
@@ -483,6 +487,8 @@ bool TaskFsm::handle_camera_edge(const FsmInput &in, FsmOutput &out, const Playi
         in.is_vision_fresh && (camera_edges.top || camera_edges.bottom || camera_edges.left || camera_edges.right);
     if (camera_edge_visible && play_sub_state_ == PlaySubState::ALIGN && context.kick_decision.is_kicker)
     {
+        vision_aligner_.clear_alignment();
+        align_count_ = 0;
         const AlignOutput recovery = vision_aligner_.recover_from_camera_edge(camera_edges);
         out.send_nav = true;
         out.nav.enable = false;
@@ -757,6 +763,8 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
 
     if (!context.valid_ball_for_tracking)
     {
+        vision_aligner_.clear_alignment();
+        align_count_ = 0;
         set_walk_output(out, 0.0, 0.0, 0.0);
         return;
     }
@@ -768,6 +776,8 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     const KickDecision &kick_decision = context.kick_decision;
     if (pass_count_ == 0 && !kick_decision.receive_target_valid && !params_.single_robot_mode)
     {
+        vision_aligner_.clear_alignment();
+        align_count_ = 0;
         set_walk_output(out, 0.0, 0.0, 0.0);
         return;
     }

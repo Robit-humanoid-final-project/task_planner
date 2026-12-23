@@ -49,9 +49,12 @@ struct VisionAlignmentParams
     double right_kick_y{-0.095};
     double foot_switch_hysteresis{0.04};
 
-    double tol_x{0.080};
-    double tol_y{0.030};
-    double tol_yaw{0.06};
+    double tol_x{0.075};
+    double tol_y{0.035};
+    double tol_yaw{0.1};
+    double align_exit_margin_x{0.01};
+    double align_exit_margin_y{0.01};
+    double align_exit_margin_yaw{0.02};
 
     double kp_x{40.0};
     double kp_y{40.0};
@@ -80,6 +83,7 @@ class VisionAlignment
 
     // ALIGN 상태 진입 시 호출
     void reset();
+    void clear_alignment();
     // 보행 속도 계산
     AlignOutput compute(const AlignInput &in);
     // 공이 화면 경계에 있을 때 화면 안쪽으로 오도록 보행 속도 계산
@@ -89,6 +93,8 @@ class VisionAlignment
     KickFoot selectFoot(double ball_y);
     KickFoot selected_foot_{KickFoot::NONE};
     bool yaw_centered_{false};
+    bool aligned_{false};
+    KickFoot aligned_foot_{KickFoot::NONE};
 
     // 킥 목표 오프셋
     FootOffset left_kick_{0.060, 0.065}; // m
@@ -96,9 +102,12 @@ class VisionAlignment
     double foot_switch_hysteresis_{0.04}; // 진동 방지
 
     // 킥존 허용 오차 (m)
-    double tol_x_{0.080};
-    double tol_y_{0.030};
-    double tol_yaw_{0.06}; // rad
+    double tol_x_{0.075};
+    double tol_y_{0.035};
+    double tol_yaw_{0.1}; // rad
+    double align_exit_margin_x_{0.01};
+    double align_exit_margin_y_{0.01};
+    double align_exit_margin_yaw_{0.02};
 
     // Proportional
     double kp_x_{40.0};

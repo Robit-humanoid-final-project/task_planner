@@ -86,6 +86,10 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.vision_alignment.tol_x = declare_parameter<double>("vision_tol_x", 0.075);
     fsm_params.vision_alignment.tol_y = declare_parameter<double>("vision_tol_y", 0.035);
     fsm_params.vision_alignment.tol_yaw = declare_parameter<double>("vision_tol_yaw", 0.1);
+    fsm_params.vision_alignment.align_exit_margin_x = declare_parameter<double>("vision_align_exit_margin_x", 0.01);
+    fsm_params.vision_alignment.align_exit_margin_y = declare_parameter<double>("vision_align_exit_margin_y", 0.01);
+    fsm_params.vision_alignment.align_exit_margin_yaw =
+        declare_parameter<double>("vision_align_exit_margin_yaw", 0.02);
     fsm_params.vision_alignment.kp_x = declare_parameter<double>("vision_kp_x", 40.0);
     fsm_params.vision_alignment.kp_y = declare_parameter<double>("vision_kp_y", 40.0);
     fsm_params.vision_alignment.kp_yaw = declare_parameter<double>("vision_kp_yaw", 10.0);
