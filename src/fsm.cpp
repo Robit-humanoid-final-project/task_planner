@@ -71,6 +71,15 @@ bool is_in_kick_motion(PlaySubState state)
     return state == PlaySubState::PASS_KICK || state == PlaySubState::SHOOT_KICK;
 }
 
+bool receiver_at_target(const FsmInput &in, const KickDecision &decision, float position_tolerance)
+{
+    const double tolerance = position_tolerance > 0.0f ? position_tolerance : default_nav_pos_tolerance;
+    return decision.receive_target_valid && std::isfinite(decision.receive_x) && std::isfinite(decision.receive_y) &&
+           std::isfinite(in.teammate_robot_global_x) && std::isfinite(in.teammate_robot_global_y) &&
+           std::hypot(in.teammate_robot_global_x - decision.receive_x, in.teammate_robot_global_y - decision.receive_y) <=
+               tolerance;
+}
+
 KickCoordinationInput make_kick_coordination_input(const FsmInput &in, const FsmParams &params,
                                                    bool teammate_data_usable, bool teammate_is_playing,
                                                    int coordinated_pass_count)
@@ -783,7 +792,8 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
             if (pass_count_ == 0)
             {
                 if (params_.single_robot_mode ||
-                    (context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE)))
+                    (context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE) &&
+                     receiver_at_target(in, kick_decision, params_.nav_pos_tolerance)))
                 {
                     change_play_sub_state(PlaySubState::PASS_KICK, in, out);
                 }
