@@ -67,6 +67,7 @@ class PassReceiveController
     double wait_started_at_{-1.0};
     bool timed_out_{false};
     bool target_frozen_{false};
+    bool target_initialized_{false};
     bool ball_confirmed_{false};
     double target_x_{0.0};
     double target_y_{0.0};

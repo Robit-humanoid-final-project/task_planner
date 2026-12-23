@@ -10,6 +10,7 @@ void PassReceiveController::reset()
     wait_started_at_ = -1.0;
     timed_out_ = false;
     target_frozen_ = false;
+    target_initialized_ = false;
     ball_confirmed_ = false;
     target_x_ = 0.0;
     target_y_ = 0.0;
@@ -23,6 +24,7 @@ void PassReceiveController::reset()
 void PassReceiveController::freeze_target()
 {
     target_frozen_ = false;
+    target_initialized_ = false;
     stable_frames_ = 0;
 }
 
@@ -45,6 +47,7 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         wait_started_at_ = -1.0;
         timed_out_ = false;
         target_frozen_ = false;
+        target_initialized_ = false;
         stable_frames_ = 0;
         out.pass_received = true;
         out.timed_out = false;
@@ -57,6 +60,7 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         wait_started_at_ = -1.0;
         timed_out_ = true;
         target_frozen_ = false;
+        target_initialized_ = false;
         stable_frames_ = 0;
         out.timed_out = true;
         return out;
@@ -70,30 +74,51 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
                                   std::abs(in.receive_y) <= in.field_width * 0.5;
         if (inside_field)
         {
-            const double target_dx = in.receive_x - candidate_x_;
-            const double target_dy = in.receive_y - candidate_y_;
-            const bool same_target =
-                stable_frames_ == 0 || std::hypot(target_dx, target_dy) <= in.target_stable_distance;
-            if (same_target)
+            if (!target_initialized_)
             {
+                target_x_ = in.receive_x;
+                target_y_ = in.receive_y;
+                target_theta_ = in.receive_heading;
                 candidate_x_ = in.receive_x;
                 candidate_y_ = in.receive_y;
                 candidate_theta_ = in.receive_heading;
-                stable_frames_++;
+                target_initialized_ = true;
+                stable_frames_ = 0;
             }
             else
             {
-                candidate_x_ = in.receive_x;
-                candidate_y_ = in.receive_y;
-                candidate_theta_ = in.receive_heading;
-                stable_frames_ = 1;
-            }
-            if (in.pass_complete && stable_frames_ >= in.target_stable_frames)
-            {
-                target_x_ = candidate_x_;
-                target_y_ = candidate_y_;
-                target_theta_ = candidate_theta_;
-                target_frozen_ = true;
+                const double target_dx = in.receive_x - target_x_;
+                const double target_dy = in.receive_y - target_y_;
+                if (std::hypot(target_dx, target_dy) <= in.target_stable_distance)
+                {
+                    stable_frames_ = 0;
+                }
+                else
+                {
+                    const double candidate_dx = in.receive_x - candidate_x_;
+                    const double candidate_dy = in.receive_y - candidate_y_;
+                    if (stable_frames_ == 0 || std::hypot(candidate_dx, candidate_dy) <= in.target_stable_distance)
+                    {
+                        candidate_x_ = in.receive_x;
+                        candidate_y_ = in.receive_y;
+                        candidate_theta_ = in.receive_heading;
+                        stable_frames_++;
+                    }
+                    else
+                    {
+                        candidate_x_ = in.receive_x;
+                        candidate_y_ = in.receive_y;
+                        candidate_theta_ = in.receive_heading;
+                        stable_frames_ = 1;
+                    }
+                    if (stable_frames_ >= in.target_stable_frames)
+                    {
+                        target_x_ = candidate_x_;
+                        target_y_ = candidate_y_;
+                        target_theta_ = candidate_theta_;
+                        stable_frames_ = 0;
+                    }
+                }
             }
         }
         else
@@ -102,7 +127,12 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         }
     }
 
-    const bool use_frozen_target = in.teammate_is_passing && target_frozen_;
+    if (in.teammate_is_passing && in.pass_complete && target_initialized_)
+    {
+        target_frozen_ = true;
+    }
+
+    const bool use_frozen_target = in.teammate_is_passing && target_initialized_;
     const bool receive_target_valid = use_frozen_target || in.receive_target_valid;
     const double receive_x = use_frozen_target ? target_x_ : in.receive_x;
     const double receive_y = use_frozen_target ? target_y_ : in.receive_y;
