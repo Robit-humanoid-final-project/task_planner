@@ -194,10 +194,39 @@ class TaskFsm
     }
 
   private:
+    struct PlayingContext
+    {
+        bool ball_detected{false};
+        double ball_dist{0.0};
+        bool valid_ball_position{false};
+        bool valid_ball_for_navigation{false};
+        bool valid_ball_for_tracking{false};
+        bool valid_global_robot_pose{false};
+        bool teammate_data_usable{false};
+        bool teammate_is_playing{false};
+        bool teammate_is_passing{false};
+        bool backup_coordinator{false};
+        KickDecision kick_decision;
+    };
+
     void change_main_state(MainState next_main, const FsmInput &in, FsmOutput &out);
     void change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out);
     bool update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot);
     void handle_playing(const FsmInput &in, FsmOutput &out);
+    PlayingContext make_playing_context(const FsmInput &in, FsmOutput &out);
+    bool handle_camera_edge(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void update_ball_tracking(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    bool handle_play_transitions(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void handle_pass_wait(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    bool handle_support(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void handle_play_sub_state(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void set_approach_command(FsmOutput &out, const KickDecision &kick_decision);
+    void handle_search(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void handle_approach(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void handle_align(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void handle_pass_kick(const FsmInput &in, FsmOutput &out);
+    void handle_shoot_kick(const FsmInput &in, FsmOutput &out);
+    void handle_receive(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void limit_walk_command(FsmOutput &out, const FsmInput &in);
 
     FsmParams params_;

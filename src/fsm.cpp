@@ -407,73 +407,87 @@ bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_sho
     return motion.completed;
 }
 
-void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
+TaskFsm::PlayingContext TaskFsm::make_playing_context(const FsmInput &in, FsmOutput &out)
 {
-    const bool ball_detected = in.ball_detected;
-    const bool fresh_ball_observation = in.is_vision_fresh && ball_detected;
-    const double ball_dist = std::hypot(in.ball_rel_x, in.ball_rel_y);
-    const bool has_valid_rel_ball =
-        std::isfinite(in.ball_rel_x) && std::isfinite(in.ball_rel_y) && std::isfinite(ball_dist) && ball_dist > 1e-4;
-    const bool valid_ball_position = fresh_ball_observation && has_valid_rel_ball;
-    const bool teammate_data_usable = !params_.single_robot_mode && in.teammate_data_fresh;
-    const bool teammate_is_playing = teammate_data_usable && is_main_state(in.teammate_main_state, MainState::PLAYING);
-    const int coordinated_pass_count = std::max(pass_count_, teammate_data_usable ? in.teammate_pass_count : 0);
-    const bool valid_global_robot_pose = in.is_vision_fresh && std::isfinite(in.robot_global_x) &&
-                                         std::isfinite(in.robot_global_y) && std::isfinite(in.robot_global_theta);
-    const KickCoordinationInput kick_input =
-        make_kick_coordination_input(in, params_, teammate_data_usable, teammate_is_playing, coordinated_pass_count);
-    const bool backup_coordinator = !params_.single_robot_mode && in.robot_id == 2 &&
-                                    in.teammate_robot_id == coordination_leader_robot_id &&
-                                    (!teammate_data_usable || in.teammate_penalty_active);
-    KickDecision kick_decision;
-    if (params_.single_robot_mode || in.robot_id == coordination_leader_robot_id || backup_coordinator)
+    PlayingContext context;
+    context.ball_detected = in.ball_detected;
+    const bool fresh_ball_observation = in.is_vision_fresh && context.ball_detected;
+    context.ball_dist = std::hypot(in.ball_rel_x, in.ball_rel_y);
+    const bool has_valid_rel_ball = std::isfinite(in.ball_rel_x) && std::isfinite(in.ball_rel_y) &&
+                                    std::isfinite(context.ball_dist) && context.ball_dist > 1e-4;
+    context.valid_ball_position = fresh_ball_observation && has_valid_rel_ball;
+    context.teammate_data_usable = !params_.single_robot_mode && in.teammate_data_fresh;
+    context.teammate_is_playing =
+        context.teammate_data_usable && is_main_state(in.teammate_main_state, MainState::PLAYING);
+    context.teammate_is_passing = is_teammate_passing(context.teammate_is_playing, in.teammate_sub_state);
+    const int coordinated_pass_count = std::max(pass_count_, context.teammate_data_usable ? in.teammate_pass_count : 0);
+    context.valid_global_robot_pose = in.is_vision_fresh && std::isfinite(in.robot_global_x) &&
+                                      std::isfinite(in.robot_global_y) && std::isfinite(in.robot_global_theta);
+    const KickCoordinationInput kick_input = make_kick_coordination_input(
+        in, params_, context.teammate_data_usable, context.teammate_is_playing, coordinated_pass_count);
+    context.backup_coordinator = !params_.single_robot_mode && in.robot_id == 2 &&
+                                 in.teammate_robot_id == coordination_leader_robot_id &&
+                                 (!context.teammate_data_usable || in.teammate_penalty_active);
+    if (params_.single_robot_mode || in.robot_id == coordination_leader_robot_id || context.backup_coordinator)
     {
-        kick_decision = kick_coordinator_.decide(kick_input, params_.pass_kick_distance);
-        if (!params_.single_robot_mode && (in.robot_id == coordination_leader_robot_id || backup_coordinator))
+        context.kick_decision = kick_coordinator_.decide(kick_input, params_.pass_kick_distance);
+        if (!params_.single_robot_mode && (in.robot_id == coordination_leader_robot_id || context.backup_coordinator))
         {
-            out.coordination_valid = kick_decision.ball_available && kick_decision.kicker_id > 0;
-            out.kicker_id = kick_decision.kicker_id;
-            out.kick_origin_x = kick_decision.kick_origin_x;
-            out.kick_origin_y = kick_decision.kick_origin_y;
-            out.receive_target_valid = kick_decision.receive_target_valid;
-            out.receive_target_x = kick_decision.receive_x;
-            out.receive_target_y = kick_decision.receive_y;
+            out.coordination_valid = context.kick_decision.ball_available && context.kick_decision.kicker_id > 0;
+            out.kicker_id = context.kick_decision.kicker_id;
+            out.kick_origin_x = context.kick_decision.kick_origin_x;
+            out.kick_origin_y = context.kick_decision.kick_origin_y;
+            out.receive_target_valid = context.kick_decision.receive_target_valid;
+            out.receive_target_x = context.kick_decision.receive_x;
+            out.receive_target_y = context.kick_decision.receive_y;
         }
     }
-    else if (teammate_data_usable && in.teammate_robot_id == coordination_leader_robot_id &&
+    else if (context.teammate_data_usable && in.teammate_robot_id == coordination_leader_robot_id &&
              is_main_state(in.teammate_main_state, MainState::PLAYING) && in.teammate_coordination_valid)
     {
-        kick_decision = teammate_kick_decision(in);
+        context.kick_decision = teammate_kick_decision(in);
     }
+    const bool can_track_ball = (context.kick_decision.ball_available && context.kick_decision.is_kicker) ||
+                                play_sub_state_ == PlaySubState::RECEIVE;
+    context.valid_ball_for_navigation = context.ball_detected && can_track_ball;
+    context.valid_ball_for_tracking = context.valid_ball_position && can_track_ball;
+    return context;
+}
+
+void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
+{
+    const PlayingContext context = make_playing_context(in, out);
+    if (handle_camera_edge(in, out, context))
+    {
+        return;
+    }
+    update_ball_tracking(in, out, context);
+    if (handle_play_transitions(in, out, context))
+    {
+        return;
+    }
+    handle_play_sub_state(in, out, context);
+}
+
+bool TaskFsm::handle_camera_edge(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
     const auto &camera_edges = in.ball_camera_edges;
     const bool camera_edge_visible =
         in.is_vision_fresh && (camera_edges.top || camera_edges.bottom || camera_edges.left || camera_edges.right);
-    if (camera_edge_visible && play_sub_state_ == PlaySubState::ALIGN && kick_decision.is_kicker)
+    if (camera_edge_visible && play_sub_state_ == PlaySubState::ALIGN && context.kick_decision.is_kicker)
     {
         const AlignOutput recovery = vision_aligner_.recover_from_camera_edge(camera_edges);
         out.send_nav = true;
         out.nav.enable = false;
         set_walk_output(out, recovery.vx, recovery.vy, 0.0, 1.0);
-        return;
+        return true;
     }
+    return false;
+}
 
-    const bool teammate_is_passing = is_teammate_passing(teammate_is_playing, in.teammate_sub_state);
-
-    const auto set_approach_command = [&]() {
-        const double goal_heading = std::atan2(params_.opponent_goal_y - kick_decision.kick_origin_y,
-                                               params_.opponent_goal_x - kick_decision.kick_origin_x);
-        const double target_theta =
-            pass_count_ == 0 && kick_decision.receive_target_valid ? kick_decision.pass_heading : goal_heading;
-        const double approach_x = kick_decision.kick_origin_x - params_.pass_approach_standoff * std::cos(target_theta);
-        const double approach_y = kick_decision.kick_origin_y - params_.pass_approach_standoff * std::sin(target_theta);
-        set_navigation_output(out, params_, approach_x, approach_y, target_theta);
-    };
-
-    const bool can_track_ball =
-        (kick_decision.ball_available && kick_decision.is_kicker) || play_sub_state_ == PlaySubState::RECEIVE;
-    const bool valid_ball_for_navigation = ball_detected && can_track_ball;
-    const bool valid_ball_for_tracking = valid_ball_position && can_track_ball;
-    if (valid_ball_for_navigation)
+void TaskFsm::update_ball_tracking(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    if (context.valid_ball_for_navigation)
     {
         detect_count_++;
         lost_count_ = 0;
@@ -485,11 +499,12 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         align_count_ = 0;
     }
 
-    const bool teammate_pass_active = teammate_is_playing && in.teammate_pass_count > 0;
-    const bool pass_in_progress =
-        play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::PASS_WAIT ||
-        play_sub_state_ == PlaySubState::SHOOT_KICK || pass_count_ > 0 || teammate_pass_active || teammate_is_passing;
-    if (!kick_decision.ball_available && !pass_in_progress && lost_count_ > params_.max_lost_frames)
+    const bool teammate_pass_active = context.teammate_is_playing && in.teammate_pass_count > 0;
+    const bool pass_in_progress = play_sub_state_ == PlaySubState::PASS_KICK ||
+                                  play_sub_state_ == PlaySubState::PASS_WAIT ||
+                                  play_sub_state_ == PlaySubState::SHOOT_KICK || pass_count_ > 0 ||
+                                  teammate_pass_active || context.teammate_is_passing;
+    if (!context.kick_decision.ball_available && !pass_in_progress && lost_count_ > params_.max_lost_frames)
     {
         pass_receiver_.reset();
         if (play_sub_state_ != PlaySubState::SEARCH)
@@ -497,46 +512,20 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
             change_play_sub_state(PlaySubState::SEARCH, in, out);
         }
     }
+}
 
-    if (!teammate_data_usable || !is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT))
+bool TaskFsm::handle_play_transitions(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    const KickDecision &kick_decision = context.kick_decision;
+    if (!context.teammate_data_usable || !is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT))
     {
         pass_receiver_.clear_timed_out();
     }
 
     if (play_sub_state_ == PlaySubState::PASS_WAIT)
     {
-        if (backup_coordinator)
-        {
-            if (is_main_state(in.teammate_main_state, MainState::INITIAL))
-            {
-                pass_count_ = 0;
-            }
-            pass_wait_started_at_ = -1.0;
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-            return;
-        }
-
-        const bool receiver_started_attack = teammate_data_usable && in.teammate_pass_count >= pass_count_ &&
-                                             in.teammate_pass_count > 0 &&
-                                             !is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE);
-        const bool receiver_aborted = teammate_data_usable &&
-                                      !is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE) &&
-                                      in.teammate_pass_count == 0;
-        const bool timed_out =
-            pass_wait_started_at_ >= 0.0 && in.now_seconds - pass_wait_started_at_ >= params_.pass_receive_timeout;
-
-        if (receiver_started_attack)
-        {
-            pass_count_ = std::max(pass_count_, in.teammate_pass_count);
-            change_play_sub_state(PlaySubState::SUPPORT, in, out);
-        }
-        else if (receiver_aborted || timed_out)
-        {
-            pass_count_ = 0;
-            pass_wait_started_at_ = -1.0;
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-        }
-        return;
+        handle_pass_wait(in, out, context);
+        return true;
     }
 
     if (play_sub_state_ == PlaySubState::SUPPORT && pass_count_ == 0)
@@ -544,42 +533,9 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         change_play_sub_state(PlaySubState::SEARCH, in, out);
     }
 
-    if (play_sub_state_ == PlaySubState::SUPPORT)
+    if (play_sub_state_ == PlaySubState::SUPPORT && handle_support(in, out, context))
     {
-        const bool became_kicker = kick_decision.ball_available && kick_decision.is_kicker && pass_count_ > 0;
-        const bool teammate_needs_receiver = kick_decision.ball_available && !kick_decision.is_kicker &&
-                                             kick_decision.receive_target_valid && pass_count_ == 0 &&
-                                             in.teammate_pass_count == 0;
-        const bool teammate_ready_for_new_play = teammate_is_playing && in.teammate_pass_count == 0 &&
-                                                 is_play_sub_state(in.teammate_sub_state, PlaySubState::SEARCH) &&
-                                                 (kick_decision.is_kicker || pass_count_ > in.teammate_pass_count);
-
-        if (became_kicker)
-        {
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-        }
-        else if (teammate_needs_receiver)
-        {
-            change_play_sub_state(PlaySubState::RECEIVE, in, out);
-        }
-        else if (teammate_ready_for_new_play)
-        {
-            pass_count_ = 0;
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-        }
-        else if (backup_coordinator)
-        {
-            if (is_main_state(in.teammate_main_state, MainState::INITIAL))
-            {
-                pass_count_ = 0;
-            }
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-        }
-        else
-        {
-            stop_output(out);
-            return;
-        }
+        return true;
     }
 
     const bool in_kick_motion = is_in_kick_motion(play_sub_state_);
@@ -592,205 +548,315 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
              !kick_decision.is_kicker && !pass_receiver_.is_timed_out() && pass_count_ > 0)
     {
         change_play_sub_state(PlaySubState::SUPPORT, in, out);
-        return;
+        return true;
     }
     else if (play_sub_state_ == PlaySubState::RECEIVE &&
-             (backup_coordinator ||
-              (kick_decision.is_kicker &&
-               (!teammate_data_usable || (!is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_KICK) &&
-                                          !is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT))))))
+             (context.backup_coordinator ||
+              (kick_decision.is_kicker && (!context.teammate_data_usable ||
+                                           (!is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_KICK) &&
+                                            !is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT))))))
     {
-        if (backup_coordinator && is_main_state(in.teammate_main_state, MainState::INITIAL))
+        if (context.backup_coordinator && is_main_state(in.teammate_main_state, MainState::INITIAL))
         {
             pass_count_ = 0;
         }
         pass_receiver_.reset();
         change_play_sub_state(PlaySubState::SEARCH, in, out);
     }
+    return false;
+}
 
-    switch (play_sub_state_)
+void TaskFsm::handle_pass_wait(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    if (context.backup_coordinator)
     {
-    case PlaySubState::SEARCH: {
-        if (kick_decision.ball_available && kick_decision.is_kicker && !ball_detected)
-        {
-            change_play_sub_state(PlaySubState::APPROACH, in, out);
-            set_approach_command();
-            return;
-        }
-        if (valid_ball_for_navigation && detect_count_ >= params_.min_detect_frames)
-        {
-            if (valid_ball_for_tracking && ball_dist <= params_.d_enter)
-            {
-                change_play_sub_state(PlaySubState::ALIGN, in, out);
-            }
-            else
-            {
-                change_play_sub_state(PlaySubState::APPROACH, in, out);
-                set_approach_command();
-            }
-            return;
-        }
-
-        const BallSearchOutput search = ball_search_.update({in.robot_global_theta});
-        if (search.full_turn)
-        {
-            out.send_vision_cmd = true;
-            out.vision_mode = search.kick_camera_active ? 3 : 1;
-        }
-
-        out.send_nav = true;
-        out.nav.enable = false;
-        set_walk_output(out, 0.0, 0.0, 4.0, 1.0);
-        break;
-    }
-
-    case PlaySubState::APPROACH: {
-        if (lost_count_ > params_.max_lost_frames && !kick_decision.ball_available)
-        {
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-            return;
-        }
-        if (valid_ball_for_tracking && (ball_dist <= params_.d_enter || in.nav_arrived))
-        {
-            change_play_sub_state(PlaySubState::ALIGN, in, out);
-            return;
-        }
-
-        set_approach_command();
-        break;
-    }
-
-    case PlaySubState::ALIGN: {
-        if (lost_count_ > params_.max_lost_frames)
-        {
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-            return;
-        }
-        if (valid_ball_for_tracking && ball_dist > params_.d_exit)
-        {
-            change_play_sub_state(PlaySubState::APPROACH, in, out);
-            set_approach_command();
-            return;
-        }
-
-        out.send_nav = true;
-        out.nav.enable = false;
-
-        if (!valid_ball_for_tracking)
-        {
-            set_walk_output(out, 0.0, 0.0, 0.0);
-            return;
-        }
-
-        AlignInput align_in;
-        align_in.ball_x = in.ball_rel_x;
-        align_in.ball_y = in.ball_rel_y;
-        align_in.now_seconds = in.now_seconds;
-        if (pass_count_ == 0 && !kick_decision.receive_target_valid && !params_.single_robot_mode)
-        {
-            set_walk_output(out, 0.0, 0.0, 0.0);
-            return;
-        }
-        const double target_heading =
-            pass_count_ == 0 && kick_decision.receive_target_valid
-                ? kick_decision.pass_heading
-                : std::atan2(params_.opponent_goal_y - in.ball_global_y, params_.opponent_goal_x - in.ball_global_x);
-        align_in.yaw_err = std::remainder(target_heading - in.robot_global_theta, 2.0 * std::acos(-1.0));
-
-        const AlignOutput align_out = vision_aligner_.compute(align_in);
-
-        if (align_out.is_aligned)
-        {
-            align_count_++;
-            active_kick_foot_ = align_out.foot;
-            set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw);
-
-            if (align_count_ >= params_.min_align_frames && std::abs(walk_limiter_.last_vx()) <= 1e-6 &&
-                std::abs(walk_limiter_.last_vy()) <= 1e-6 && std::abs(walk_limiter_.last_vyaw()) <= 1e-6)
-            {
-                if (pass_count_ == 0)
-                {
-                    if (params_.single_robot_mode ||
-                        (teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE)))
-                    {
-                        change_play_sub_state(PlaySubState::PASS_KICK, in, out);
-                    }
-                }
-                else
-                {
-                    change_play_sub_state(PlaySubState::SHOOT_KICK, in, out);
-                }
-            }
-        }
-        else
-        {
-            align_count_ = 0;
-            set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw, 1.0);
-        }
-        break;
-    }
-
-    case PlaySubState::PASS_KICK:
-        if (update_kick_motion(in, out, false))
-        {
-            if (!params_.single_robot_mode)
-            {
-                pass_wait_started_at_ = in.now_seconds;
-                change_play_sub_state(PlaySubState::PASS_WAIT, in, out);
-            }
-            else
-            {
-                pass_count_ = 0;
-                change_play_sub_state(PlaySubState::SEARCH, in, out);
-            }
-        }
-        break;
-
-    case PlaySubState::SHOOT_KICK:
-        if (update_kick_motion(in, out, true))
-        {
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-        }
-        break;
-
-    case PlaySubState::RECEIVE: {
-        const bool teammate_is_passing = is_teammate_passing(teammate_is_playing, in.teammate_sub_state);
-        const bool pass_complete =
-            teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT);
-        const PassReceiveInput receive_in =
-            make_pass_receive_input(in, params_, kick_decision, teammate_is_passing, pass_complete, valid_ball_position,
-                                    valid_global_robot_pose, teammate_data_usable, pass_count_);
-        const PassReceiveOutput receive_out = pass_receiver_.update(receive_in);
-
-        if (receive_out.pass_received)
-        {
-            pass_count_ = std::max(pass_count_ + 1, in.teammate_pass_count + 1);
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-            stop_output(out);
-            return;
-        }
-        if (receive_out.timed_out)
+        if (is_main_state(in.teammate_main_state, MainState::INITIAL))
         {
             pass_count_ = 0;
-            change_play_sub_state(PlaySubState::SEARCH, in, out);
-            stop_output(out);
-            return;
         }
-        if (receive_out.navigation_valid)
-        {
-            set_navigation_output(out, params_, receive_out.navigation_x, receive_out.navigation_y,
-                                  receive_out.navigation_theta);
-        }
-        else
-        {
-            stop_output(out);
-        }
-        break;
+        pass_wait_started_at_ = -1.0;
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+        return;
     }
 
+    const bool receiver_started_attack = context.teammate_data_usable && in.teammate_pass_count >= pass_count_ &&
+                                         in.teammate_pass_count > 0 &&
+                                         !is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE);
+    const bool receiver_aborted = context.teammate_data_usable &&
+                                  !is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE) &&
+                                  in.teammate_pass_count == 0;
+    const bool timed_out =
+        pass_wait_started_at_ >= 0.0 && in.now_seconds - pass_wait_started_at_ >= params_.pass_receive_timeout;
+
+    if (receiver_started_attack)
+    {
+        pass_count_ = std::max(pass_count_, in.teammate_pass_count);
+        change_play_sub_state(PlaySubState::SUPPORT, in, out);
+    }
+    else if (receiver_aborted || timed_out)
+    {
+        pass_count_ = 0;
+        pass_wait_started_at_ = -1.0;
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+    }
+}
+
+bool TaskFsm::handle_support(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    const KickDecision &kick_decision = context.kick_decision;
+    const bool became_kicker = kick_decision.ball_available && kick_decision.is_kicker && pass_count_ > 0;
+    const bool teammate_needs_receiver = kick_decision.ball_available && !kick_decision.is_kicker &&
+                                         kick_decision.receive_target_valid && pass_count_ == 0 &&
+                                         in.teammate_pass_count == 0;
+    const bool teammate_ready_for_new_play = context.teammate_is_playing && in.teammate_pass_count == 0 &&
+                                             is_play_sub_state(in.teammate_sub_state, PlaySubState::SEARCH) &&
+                                             (kick_decision.is_kicker || pass_count_ > in.teammate_pass_count);
+
+    if (became_kicker)
+    {
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+    }
+    else if (teammate_needs_receiver)
+    {
+        change_play_sub_state(PlaySubState::RECEIVE, in, out);
+    }
+    else if (teammate_ready_for_new_play)
+    {
+        pass_count_ = 0;
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+    }
+    else if (context.backup_coordinator)
+    {
+        if (is_main_state(in.teammate_main_state, MainState::INITIAL))
+        {
+            pass_count_ = 0;
+        }
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+    }
+    else
+    {
+        stop_output(out);
+        return true;
+    }
+    return false;
+}
+
+void TaskFsm::handle_play_sub_state(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    switch (play_sub_state_)
+    {
+    case PlaySubState::SEARCH:
+        handle_search(in, out, context);
+        break;
+    case PlaySubState::APPROACH:
+        handle_approach(in, out, context);
+        break;
+    case PlaySubState::ALIGN:
+        handle_align(in, out, context);
+        break;
+    case PlaySubState::PASS_KICK:
+        handle_pass_kick(in, out);
+        break;
+    case PlaySubState::SHOOT_KICK:
+        handle_shoot_kick(in, out);
+        break;
+    case PlaySubState::RECEIVE:
+        handle_receive(in, out, context);
+        break;
     case PlaySubState::PASS_WAIT:
     case PlaySubState::SUPPORT:
         break;
+    }
+}
+
+void TaskFsm::set_approach_command(FsmOutput &out, const KickDecision &kick_decision)
+{
+    const double goal_heading = std::atan2(params_.opponent_goal_y - kick_decision.kick_origin_y,
+                                           params_.opponent_goal_x - kick_decision.kick_origin_x);
+    const double target_theta =
+        pass_count_ == 0 && kick_decision.receive_target_valid ? kick_decision.pass_heading : goal_heading;
+    const double approach_x = kick_decision.kick_origin_x - params_.pass_approach_standoff * std::cos(target_theta);
+    const double approach_y = kick_decision.kick_origin_y - params_.pass_approach_standoff * std::sin(target_theta);
+    set_navigation_output(out, params_, approach_x, approach_y, target_theta);
+}
+
+void TaskFsm::handle_search(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    if (context.kick_decision.ball_available && context.kick_decision.is_kicker && !context.ball_detected)
+    {
+        change_play_sub_state(PlaySubState::APPROACH, in, out);
+        set_approach_command(out, context.kick_decision);
+        return;
+    }
+    if (context.valid_ball_for_navigation && detect_count_ >= params_.min_detect_frames)
+    {
+        if (context.valid_ball_for_tracking && context.ball_dist <= params_.d_enter)
+        {
+            change_play_sub_state(PlaySubState::ALIGN, in, out);
+        }
+        else
+        {
+            change_play_sub_state(PlaySubState::APPROACH, in, out);
+            set_approach_command(out, context.kick_decision);
+        }
+        return;
+    }
+
+    const BallSearchOutput search = ball_search_.update({in.robot_global_theta});
+    if (search.full_turn)
+    {
+        out.send_vision_cmd = true;
+        out.vision_mode = search.kick_camera_active ? 3 : 1;
+    }
+
+    out.send_nav = true;
+    out.nav.enable = false;
+    set_walk_output(out, 0.0, 0.0, 4.0, 1.0);
+}
+
+void TaskFsm::handle_approach(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    if (lost_count_ > params_.max_lost_frames && !context.kick_decision.ball_available)
+    {
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+        return;
+    }
+    if (context.valid_ball_for_tracking && (context.ball_dist <= params_.d_enter || in.nav_arrived))
+    {
+        change_play_sub_state(PlaySubState::ALIGN, in, out);
+        return;
+    }
+
+    set_approach_command(out, context.kick_decision);
+}
+
+void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    if (lost_count_ > params_.max_lost_frames)
+    {
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+        return;
+    }
+    if (context.valid_ball_for_tracking && context.ball_dist > params_.d_exit)
+    {
+        change_play_sub_state(PlaySubState::APPROACH, in, out);
+        set_approach_command(out, context.kick_decision);
+        return;
+    }
+
+    out.send_nav = true;
+    out.nav.enable = false;
+
+    if (!context.valid_ball_for_tracking)
+    {
+        set_walk_output(out, 0.0, 0.0, 0.0);
+        return;
+    }
+
+    AlignInput align_in;
+    align_in.ball_x = in.ball_rel_x;
+    align_in.ball_y = in.ball_rel_y;
+    align_in.now_seconds = in.now_seconds;
+    const KickDecision &kick_decision = context.kick_decision;
+    if (pass_count_ == 0 && !kick_decision.receive_target_valid && !params_.single_robot_mode)
+    {
+        set_walk_output(out, 0.0, 0.0, 0.0);
+        return;
+    }
+    const double target_heading =
+        pass_count_ == 0 && kick_decision.receive_target_valid
+            ? kick_decision.pass_heading
+            : std::atan2(params_.opponent_goal_y - in.ball_global_y, params_.opponent_goal_x - in.ball_global_x);
+    align_in.yaw_err = std::remainder(target_heading - in.robot_global_theta, 2.0 * std::acos(-1.0));
+
+    const AlignOutput align_out = vision_aligner_.compute(align_in);
+
+    if (align_out.is_aligned)
+    {
+        align_count_++;
+        active_kick_foot_ = align_out.foot;
+        set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw);
+
+        if (align_count_ >= params_.min_align_frames && std::abs(walk_limiter_.last_vx()) <= 1e-6 &&
+            std::abs(walk_limiter_.last_vy()) <= 1e-6 && std::abs(walk_limiter_.last_vyaw()) <= 1e-6)
+        {
+            if (pass_count_ == 0)
+            {
+                if (params_.single_robot_mode ||
+                    (context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE)))
+                {
+                    change_play_sub_state(PlaySubState::PASS_KICK, in, out);
+                }
+            }
+            else
+            {
+                change_play_sub_state(PlaySubState::SHOOT_KICK, in, out);
+            }
+        }
+    }
+    else
+    {
+        align_count_ = 0;
+        set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw, 1.0);
+    }
+}
+
+void TaskFsm::handle_pass_kick(const FsmInput &in, FsmOutput &out)
+{
+    if (update_kick_motion(in, out, false))
+    {
+        if (!params_.single_robot_mode)
+        {
+            pass_wait_started_at_ = in.now_seconds;
+            change_play_sub_state(PlaySubState::PASS_WAIT, in, out);
+        }
+        else
+        {
+            pass_count_ = 0;
+            change_play_sub_state(PlaySubState::SEARCH, in, out);
+        }
+    }
+}
+
+void TaskFsm::handle_shoot_kick(const FsmInput &in, FsmOutput &out)
+{
+    if (update_kick_motion(in, out, true))
+    {
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+    }
+}
+
+void TaskFsm::handle_receive(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
+{
+    const bool pass_complete =
+        context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT);
+    const PassReceiveInput receive_in = make_pass_receive_input(
+        in, params_, context.kick_decision, context.teammate_is_passing, pass_complete, context.valid_ball_position,
+        context.valid_global_robot_pose, context.teammate_data_usable, pass_count_);
+    const PassReceiveOutput receive_out = pass_receiver_.update(receive_in);
+
+    if (receive_out.pass_received)
+    {
+        pass_count_ = std::max(pass_count_ + 1, in.teammate_pass_count + 1);
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+        stop_output(out);
+        return;
+    }
+    if (receive_out.timed_out)
+    {
+        pass_count_ = 0;
+        change_play_sub_state(PlaySubState::SEARCH, in, out);
+        stop_output(out);
+        return;
+    }
+    if (receive_out.navigation_valid)
+    {
+        set_navigation_output(out, params_, receive_out.navigation_x, receive_out.navigation_y,
+                              receive_out.navigation_theta);
+    }
+    else
+    {
+        stop_output(out);
     }
 }
 
