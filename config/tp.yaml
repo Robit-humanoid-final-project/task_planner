@@ -83,12 +83,12 @@
     vision_right_kick_x: 0.060
     vision_right_kick_y: -0.095
     vision_foot_switch_hysteresis: 0.04
-    vision_tol_x: 0.065
-    vision_tol_y: 0.030
+    vision_tol_x: 0.075
+    vision_tol_y: 0.035
     vision_tol_yaw: 0.1 # ~= +- 5.7 degree
     vision_kp_x: 40.0
     vision_kp_y: 40.0
-    vision_kp_yaw: 8.0
+    vision_kp_yaw: 10.0
     vision_max_vx: 40.0
     vision_max_vy: 40.0
     vision_max_vyaw: 4.0
