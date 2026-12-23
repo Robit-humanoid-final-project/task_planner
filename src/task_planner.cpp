@@ -75,6 +75,9 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.walk_max_translation_change_per_second =
         declare_parameter<double>("walk_max_translation_change_per_second", 10.0);
     fsm_params.walk_max_yaw_change_per_second = declare_parameter<double>("walk_max_yaw_change_per_second", 4.0);
+    walk_zero_yaw_command_ = declare_parameter<double>("walk_zero_yaw_command", 0.0051);
+    fsm_params.walk_zero_yaw_command = walk_zero_yaw_command_;
+    fsm_params.kick_entry_yaw_tolerance = declare_parameter<double>("kick_entry_yaw_tolerance", 0.0052);
     fsm_params.opponent_goal_x = declare_parameter<double>("opponent_goal_x", 4.5);
     fsm_params.opponent_goal_y = declare_parameter<double>("opponent_goal_y", 0.0);
     fsm_params.field_length = declare_parameter<double>("field_length", 9.0);
@@ -247,7 +250,7 @@ void TaskPlanner::publish_walk(double vx, double vy, double vyaw, double flag)
     M2Ik msg;
     msg.x_length = vx;
     msg.y_length = vy;
-    msg.yaw = vyaw;
+    msg.yaw = vyaw == 0.0 ? walk_zero_yaw_command_ : vyaw;
     msg.flag = flag;
     Master2Ik_pub->publish(msg);
 }

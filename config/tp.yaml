@@ -64,6 +64,8 @@
 
     walk_max_translation_change_per_second: 10.0
     walk_max_yaw_change_per_second: 4.0
+    walk_zero_yaw_command: 0.0051 # 보행 출력에서 0 대신 보낼 yaw 값 (IK 자동 yaw 보정 비활성화용)
+    kick_entry_yaw_tolerance: 0.0052 # 킥 진입 시 마지막 제한된 yaw 명령의 절댓값 허용치
     vision_timeout: 0.12
     teammate_data_timeout_seconds: 1.0
     yaw_settle_delay_seconds: 0.2

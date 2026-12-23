@@ -177,6 +177,9 @@ TaskFsm::TaskFsm(const FsmParams &params)
 {
     if (!std::isfinite(params_.pass_kick_distance) || params_.pass_kick_distance <= 0.0 ||
         !std::isfinite(params_.pass_receive_timeout) || params_.pass_receive_timeout < 0.0 ||
+        !std::isfinite(params_.walk_zero_yaw_command) || params_.walk_zero_yaw_command < 0.0 ||
+        !std::isfinite(params_.kick_entry_yaw_tolerance) ||
+        params_.kick_entry_yaw_tolerance < params_.walk_zero_yaw_command ||
         !std::isfinite(params_.first_pass_goal_clearance) || params_.first_pass_goal_clearance < 0.0 ||
         !std::isfinite(params_.pass_receiver_front_offset) || params_.pass_receiver_front_offset < 0.0 ||
         !std::isfinite(params_.pass_receiver_lane_offset) || params_.pass_receiver_lane_offset < 0.0 ||
@@ -296,10 +299,13 @@ void TaskFsm::limit_walk_command(FsmOutput &out, const FsmInput &in)
         walk_limiter_.reset();
         return;
     }
+    const bool zero_yaw_requested = out.vyaw == 0.0;
     const LimitedWalkCommand limited = walk_limiter_.limit(out.vx, out.vy, out.vyaw, elapsed_seconds);
     out.vx = limited.vx;
     out.vy = limited.vy;
-    out.vyaw = limited.vyaw;
+    out.vyaw = zero_yaw_requested && std::abs(limited.vyaw) <= params_.walk_zero_yaw_command
+                   ? params_.walk_zero_yaw_command
+                   : limited.vyaw;
 }
 
 void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutput &out)
@@ -790,7 +796,8 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
         set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw);
 
         if (align_count_ >= params_.min_align_frames && std::abs(walk_limiter_.last_vx()) <= 1e-6 &&
-            std::abs(walk_limiter_.last_vy()) <= 1e-6 && std::abs(walk_limiter_.last_vyaw()) <= 1e-6)
+            std::abs(walk_limiter_.last_vy()) <= 1e-6 &&
+            std::abs(walk_limiter_.last_vyaw()) <= params_.kick_entry_yaw_tolerance)
         {
             if (pass_count_ == 0)
             {

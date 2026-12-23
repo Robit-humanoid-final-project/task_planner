@@ -127,6 +127,7 @@ class TaskPlanner : public rclcpp::Node
     double vision_timeout_{0.12};
     double teammate_data_timeout_seconds_{1.0};
     double yaw_settle_delay_seconds_{0.2};
+    double walk_zero_yaw_command_{0.0051};
     int left_motion_kick_number_{6};
     int right_motion_kick_number_{3};
 

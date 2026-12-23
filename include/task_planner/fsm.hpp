@@ -56,6 +56,8 @@ struct FsmParams
     int receive_target_stable_frames = 3;
     double walk_max_translation_change_per_second = 10.0;
     double walk_max_yaw_change_per_second = 4.0;
+    double walk_zero_yaw_command = 0.0051;
+    double kick_entry_yaw_tolerance = 0.0052;
     VisionAlignmentParams vision_alignment;
     double pass_kick_distance = 1.3;         // m
     double pass_receiver_front_offset = 0.2; // m
