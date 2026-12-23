@@ -41,7 +41,7 @@
     ready_target_robot2_y: -1.0
     ready_target_robot2_theta: 0.0
 
-    pass_kick_distance: 1.5 # 공 도착점까지 거리(m)
+    pass_kick_distance: 1.8 # 공 도착점까지 거리(m)
     pass_receiver_distance: 0.60
     pass_receiver_lane_offset: 0.5
     pass_receive_timeout: 3.0
