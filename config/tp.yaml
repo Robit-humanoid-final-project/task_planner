@@ -90,11 +90,11 @@
     vision_max_vx: 40.0
     vision_max_vy: 40.0
     vision_max_vyaw: 4.0
-    vision_yaw_align_threshold: 0.12 # rad, x, y, yaw 종합 정렬 기준 임계점
+    vision_yaw_align_threshold: 0.18 # rad, x, y, yaw 종합 정렬 기준 임계점
     vision_yaw_center_x: 0.14
     vision_yaw_center_y: 0.0
     vision_yaw_center_tol_x: 0.04 # m, yaw 시작 전 중심 허용 오차
-    vision_yaw_center_tol_y: 0.055
+    vision_yaw_center_tol_y: 0.075
     vision_yaw_center_exit_margin: 0.02 # m, 중심 이탈 판정에 추가할 여유
     vision_minimum_translation_speed: 6.0
     vision_camera_edge_recovery_speed: 20.0
