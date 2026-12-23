@@ -60,8 +60,9 @@ struct FsmParams
     double kick_entry_yaw_tolerance = 0.0052;
     VisionAlignmentParams vision_alignment;
     double pass_kick_distance = 1.3;         // m
+    double pass_receiver_distance = 0.6;     // m
     double pass_receiver_front_offset = 0.2; // m
-    double pass_receiver_lane_offset = 0.2;  // m
+    double pass_receiver_lane_offset = 0.5;  // m
     double pass_receiver_lane_switch_threshold = 0.25; // m
     double pass_receive_timeout = 5.0;       // s
     double first_pass_goal_clearance = 1.3;  // m
@@ -117,6 +118,9 @@ struct FsmInput
     bool teammate_receive_target_valid = false;
     double teammate_receive_target_x = 0.0;
     double teammate_receive_target_y = 0.0;
+    bool teammate_pass_landing_valid = false;
+    double teammate_pass_landing_x = 0.0;
+    double teammate_pass_landing_y = 0.0;
     bool teammate_ball_detected = false;
     double teammate_ball_global_x = 0.0;
     double teammate_ball_global_y = 0.0;
@@ -163,6 +167,9 @@ struct FsmOutput
     bool receive_target_valid = false;
     double receive_target_x = 0.0;
     double receive_target_y = 0.0;
+    bool pass_landing_valid = false;
+    double pass_landing_x = 0.0;
+    double pass_landing_y = 0.0;
 
     // 상태 전이 이벤트 플래그 (로깅/디버깅용)
     bool kick_end_timed_out = false;

@@ -105,6 +105,7 @@ KickCoordinationInput make_kick_coordination_input(const FsmInput &in, const Fsm
     kick_input.opponent_goal_x = params.opponent_goal_x;
     kick_input.opponent_goal_y = params.opponent_goal_y;
     kick_input.first_pass_goal_clearance = params.first_pass_goal_clearance;
+    kick_input.receiver_distance = params.pass_receiver_distance;
     kick_input.receiver_front_offset = params.pass_receiver_front_offset;
     kick_input.receiver_lane_offset = params.pass_receiver_lane_offset;
     kick_input.receiver_lane_switch_threshold = params.pass_receiver_lane_switch_threshold;
@@ -127,8 +128,25 @@ KickDecision teammate_kick_decision(const FsmInput &in)
     kick_decision.kick_origin_y = in.teammate_kick_origin_y;
     kick_decision.receive_x = in.teammate_receive_target_x;
     kick_decision.receive_y = in.teammate_receive_target_y;
-    kick_decision.pass_heading = std::atan2(kick_decision.receive_y - kick_decision.kick_origin_y,
-                                            kick_decision.receive_x - kick_decision.kick_origin_x);
+    kick_decision.pass_landing_valid =
+        in.teammate_pass_landing_valid && std::isfinite(in.teammate_pass_landing_x) &&
+        std::isfinite(in.teammate_pass_landing_y);
+    kick_decision.pass_landing_x = in.teammate_pass_landing_x;
+    kick_decision.pass_landing_y = in.teammate_pass_landing_y;
+    if (kick_decision.pass_landing_valid)
+    {
+        kick_decision.pass_heading = std::atan2(kick_decision.pass_landing_y - kick_decision.kick_origin_y,
+                                                kick_decision.pass_landing_x - kick_decision.kick_origin_x);
+        kick_decision.receive_heading = std::atan2(kick_decision.pass_landing_y - kick_decision.receive_y,
+                                                   kick_decision.pass_landing_x - kick_decision.receive_x);
+    }
+    else
+    {
+        kick_decision.pass_heading = std::atan2(kick_decision.receive_y - kick_decision.kick_origin_y,
+                                                kick_decision.receive_x - kick_decision.kick_origin_x);
+        kick_decision.receive_heading = std::atan2(kick_decision.kick_origin_y - kick_decision.receive_y,
+                                                   kick_decision.kick_origin_x - kick_decision.receive_x);
+    }
     return kick_decision;
 }
 
@@ -157,7 +175,7 @@ PassReceiveInput make_pass_receive_input(const FsmInput &in, const FsmParams &pa
     receive_in.receive_target_valid = kick_decision.receive_target_valid;
     receive_in.receive_x = kick_decision.receive_x;
     receive_in.receive_y = kick_decision.receive_y;
-    receive_in.receive_heading = kick_decision.pass_heading;
+    receive_in.receive_heading = kick_decision.receive_heading;
     receive_in.pass_count = pass_count;
     receive_in.teammate_pass_count = in.teammate_pass_count;
     receive_in.receive_timeout = params.pass_receive_timeout;
@@ -183,10 +201,9 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.kick_entry_yaw_tolerance) ||
         params_.kick_entry_yaw_tolerance < params_.walk_zero_yaw_command ||
         !std::isfinite(params_.first_pass_goal_clearance) || params_.first_pass_goal_clearance < 0.0 ||
-        !std::isfinite(params_.pass_receiver_front_offset) || params_.pass_receiver_front_offset < 0.0 ||
+        !std::isfinite(params_.pass_receiver_distance) || params_.pass_receiver_distance <= 0.0 ||
         !std::isfinite(params_.pass_receiver_lane_offset) || params_.pass_receiver_lane_offset < 0.0 ||
-        !std::isfinite(params_.pass_receiver_lane_switch_threshold) ||
-        params_.pass_receiver_lane_switch_threshold < 0.0 ||
+        params_.pass_receiver_lane_offset > params_.pass_receiver_distance ||
         !std::isfinite(params_.opponent_goal_x) || !std::isfinite(params_.opponent_goal_y) ||
         !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) || params_.field_length <= 0.0 ||
         params_.field_width <= 0.0 || !std::isfinite(params_.pass_obstacle_clearance) ||
@@ -460,6 +477,9 @@ TaskFsm::PlayingContext TaskFsm::make_playing_context(const FsmInput &in, FsmOut
             out.receive_target_valid = context.kick_decision.receive_target_valid;
             out.receive_target_x = context.kick_decision.receive_x;
             out.receive_target_y = context.kick_decision.receive_y;
+            out.pass_landing_valid = context.kick_decision.pass_landing_valid;
+            out.pass_landing_x = context.kick_decision.pass_landing_x;
+            out.pass_landing_y = context.kick_decision.pass_landing_y;
         }
     }
     else if (context.teammate_data_usable && in.teammate_robot_id == coordination_leader_robot_id &&

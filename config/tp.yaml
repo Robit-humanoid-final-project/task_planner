@@ -42,13 +42,12 @@
     ready_target_robot2_theta: 0.0
 
     pass_kick_distance: 1.5 # 공 도착점까지 거리(m)
-    pass_receiver_front_offset: 0.35 # 공 도착점을 리시버 앞에 두기 위한 거리(m)
-    pass_receiver_lane_offset: 0.5 # 리시버가 패스 경로를 비켜서는 거리(m)
-    pass_receiver_lane_switch_threshold: 0.25 # 좌/우 차선 전환에 필요한 추가 근접 거리(m)
+    pass_receiver_distance: 0.60
+    pass_receiver_lane_offset: 0.5
     pass_receive_timeout: 3.0
     first_pass_goal_clearance: 1.4
 
-    pass_obstacle_clearance: 0.25
+    pass_obstacle_clearance: 0.35
     pass_approach_standoff: 0.30
 
     d_enter: 0.45

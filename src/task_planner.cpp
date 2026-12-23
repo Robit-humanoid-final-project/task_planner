@@ -57,8 +57,9 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.ready_target_robot2.theta =
         static_cast<float>(declare_parameter<double>("ready_target_robot2_theta", 0.0));
     fsm_params.pass_kick_distance = declare_parameter<double>("pass_kick_distance", 1.3);
+    fsm_params.pass_receiver_distance = declare_parameter<double>("pass_receiver_distance", 0.6);
     fsm_params.pass_receiver_front_offset = declare_parameter<double>("pass_receiver_front_offset", 0.2);
-    fsm_params.pass_receiver_lane_offset = declare_parameter<double>("pass_receiver_lane_offset", 0.2);
+    fsm_params.pass_receiver_lane_offset = declare_parameter<double>("pass_receiver_lane_offset", 0.5);
     fsm_params.pass_receiver_lane_switch_threshold =
         declare_parameter<double>("pass_receiver_lane_switch_threshold", 0.25);
     fsm_params.pass_receive_timeout = declare_parameter<double>("pass_receive_timeout", 3.0);
@@ -224,6 +225,14 @@ void TaskPlanner::team_data_callback(const teamData &msg)
     input_.teammate_receive_target_valid = msg.receive_target_valid;
     input_.teammate_receive_target_x = msg.receive_target_x;
     input_.teammate_receive_target_y = msg.receive_target_y;
+    input_.teammate_pass_landing_valid = msg.pass_landing_valid;
+    input_.teammate_pass_landing_x = msg.pass_landing_x;
+    input_.teammate_pass_landing_y = msg.pass_landing_y;
+    if (msg.receive_target_valid && !msg.pass_landing_valid)
+    {
+        RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
+                             "Teammate did not provide pass landing; receiver faces kick origin instead");
+    }
     input_.teammate_robot_global_x = msg.robot_x;
     input_.teammate_robot_global_y = msg.robot_y;
     input_.teammate_ball_detected = msg.ball_detected;
@@ -339,6 +348,9 @@ TaskPlanner::teamData TaskPlanner::build_team_data(const FsmOutput &out) const
     team_data.receive_target_valid = out.receive_target_valid;
     team_data.receive_target_x = static_cast<float>(out.receive_target_x);
     team_data.receive_target_y = static_cast<float>(out.receive_target_y);
+    team_data.pass_landing_valid = out.pass_landing_valid;
+    team_data.pass_landing_x = static_cast<float>(out.pass_landing_x);
+    team_data.pass_landing_y = static_cast<float>(out.pass_landing_y);
     team_data.penalty_active = fsm_.penalty_active();
     return team_data;
 }
