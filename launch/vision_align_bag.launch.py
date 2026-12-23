@@ -54,11 +54,10 @@ def start_recorder(context):
 
 
 def generate_launch_description():
-    output = os.path.join(os.path.expanduser("~/vision_align_bags"),
-                          "vision_align_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
+    output = os.path.join("vision_align_bags", "vision_align_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
     return LaunchDescription([
         DeclareLaunchArgument("output", default_value=output,
-                              description="Bag directory (created automatically by default)"),
+                              description="Bag directory, relative to the current working directory"),
         DeclareLaunchArgument("topics", default_value=",".join(DEFAULT_TOPICS),
                               description="Comma-separated ROS topics to record"),
         OpaqueFunction(function=start_recorder),

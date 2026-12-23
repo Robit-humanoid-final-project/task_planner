@@ -63,11 +63,13 @@ robot 2
 cd ~/colcon_ws
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
+cd src/task_planner
 ros2 launch task_planner vision_align_bag.launch.py
 ```
 
-실행마다 기본 경로 `~/vision_align_bags/vision_align_YYYYMMDD_HHMMSS/`에 새 bag을
-생성한다. 경로를 직접 지정할 수도 있다. 같은 출력 경로는 다시 사용하지 않는다.
+실행마다 기본 경로 `~/colcon_ws/vision_align_bags/vision_align_YYYYMMDD_HHMMSS/`에
+새 bag을 생성한다. 기본 경로는 현재 작업 디렉터리 기준이므로 위처럼 먼저
+`cd ~/colcon_ws`를 실행한다. 경로를 직접 지정할 수도 있다. 같은 출력 경로는 다시 사용하지 않는다.
 
 ```bash
 ros2 launch task_planner vision_align_bag.launch.py output:=/tmp/vision_align_test
@@ -78,7 +80,7 @@ ros2 launch task_planner vision_align_bag.launch.py output:=/tmp/vision_align_te
 다음과 같이 확인한다.
 
 ```bash
-ros2 bag info ~/vision_align_bags/vision_align_YYYYMMDD_HHMMSS
+ros2 bag info ~/colcon_ws/vision_align_bags/vision_align_YYYYMMDD_HHMMSS
 ```
 
 녹화 중 `ros2 topic list -t`로 실제 이름을 확인한다. 기본 토픽은 루트이며,
@@ -86,16 +88,16 @@ ros2 bag info ~/vision_align_bags/vision_align_YYYYMMDD_HHMMSS
 교체할 수 있다. 이미지·영상(`sensor_msgs/Image`, `sensor_msgs/CompressedImage`)은
 직접 지정해도 제외한다.
 
-| 기본 토픽 | 확인할 내용 |
-| --- | --- |
-| `/vision_packages`, `/vision_feedback`, `/vision_command` | 공 로컬 좌표·신뢰도·상태, 화면 경계 플래그(상/하/좌/우: 1/2/4/8), 비전 모드 |
-| `/world_model` | 로봇 yaw, 공 검출 여부, 공 전역 좌표 |
-| `/gamecontroldata`, `/TeamData` | 게임 상태와 플래너 상태. `TeamData.sub_state=2`는 ALIGN. 플래너는 `world_model`을 받은 뒤 발행 |
-| `/nav_command`, `/nav_feedback` | 내비게이션 명령 활성 여부와 상태(0 idle, 1 moving, 2 arrived, 3 blocked) |
-| `/master2ik` | 플래너와 내비게이션의 공용 보행 명령: `x/y/yaw/flag`, `flag=1` 보행, `0` 정지 |
-| `/ikend`, `/ikcoordinate`, `/walk_pattern` | IK 시작/종료(`0`/`1`), 좌표, 보행 패턴. 좌표는 내부 조건을 만족할 때만 발행 |
-| `/Imu`, `/dynamixel_control` | IMU pitch/roll/yaw와 IK의 모터 목표. 모터 목표는 실제 모터 응답이 아님 |
-| `/kick_flag`, `/kick_flag_end` | 킥 요청/완료 |
+| 기본 토픽                                                 | 확인할 내용                                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `/vision_packages`, `/vision_feedback`, `/vision_command` | 공 로컬 좌표·신뢰도·상태, 화면 경계 플래그(상/하/좌/우: 1/2/4/8), 비전 모드                    |
+| `/world_model`                                            | 로봇 yaw, 공 검출 여부, 공 전역 좌표                                                           |
+| `/gamecontroldata`, `/TeamData`                           | 게임 상태와 플래너 상태. `TeamData.sub_state=2`는 ALIGN. 플래너는 `world_model`을 받은 뒤 발행 |
+| `/nav_command`, `/nav_feedback`                           | 내비게이션 명령 활성 여부와 상태(0 idle, 1 moving, 2 arrived, 3 blocked)                       |
+| `/master2ik`                                              | 플래너와 내비게이션의 공용 보행 명령: `x/y/yaw/flag`, `flag=1` 보행, `0` 정지                  |
+| `/ikend`, `/ikcoordinate`, `/walk_pattern`                | IK 시작/종료(`0`/`1`), 좌표, 보행 패턴. 좌표는 내부 조건을 만족할 때만 발행                    |
+| `/Imu`, `/dynamixel_control`                              | IMU pitch/roll/yaw와 IK의 모터 목표. 모터 목표는 실제 모터 응답이 아님                         |
+| `/kick_flag`, `/kick_flag_end`                            | 킥 요청/완료                                                                                   |
 
 현재 코드에서 주의할 점:
 
