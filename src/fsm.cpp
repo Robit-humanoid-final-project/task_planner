@@ -26,7 +26,6 @@ void stop_output(FsmOutput &out)
     out.vx = 0.0;
     out.vy = 0.0;
     out.vyaw = 0.0;
-    out.vision_mode = 1;
 }
 
 void set_walk_output(FsmOutput &out, double vx, double vy, double vyaw, double flag = 0.0)
@@ -230,6 +229,8 @@ FsmOutput TaskFsm::update(const FsmInput &in)
     case MainState::SET:
     case MainState::FINISHED:
         stop_output(out);
+        out.send_vision_cmd = true;
+        out.vision_mode = 1;
         break;
 
     case MainState::READY:
@@ -320,6 +321,8 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
 
     case MainState::SET:
         stop_output(out);
+        out.send_vision_cmd = true;
+        out.vision_mode = 1;
         break;
 
     case MainState::PLAYING: {
