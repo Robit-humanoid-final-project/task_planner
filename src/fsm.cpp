@@ -107,6 +107,7 @@ KickCoordinationInput make_kick_coordination_input(const FsmInput &in, const Fsm
     kick_input.first_pass_goal_clearance = params.first_pass_goal_clearance;
     kick_input.receiver_front_offset = params.pass_receiver_front_offset;
     kick_input.receiver_lane_offset = params.pass_receiver_lane_offset;
+    kick_input.receiver_lane_switch_threshold = params.pass_receiver_lane_switch_threshold;
     kick_input.field_length = params.field_length;
     kick_input.field_width = params.field_width;
     kick_input.obstacle_clearance = params.pass_obstacle_clearance;
@@ -179,6 +180,8 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.first_pass_goal_clearance) || params_.first_pass_goal_clearance < 0.0 ||
         !std::isfinite(params_.pass_receiver_front_offset) || params_.pass_receiver_front_offset < 0.0 ||
         !std::isfinite(params_.pass_receiver_lane_offset) || params_.pass_receiver_lane_offset < 0.0 ||
+        !std::isfinite(params_.pass_receiver_lane_switch_threshold) ||
+        params_.pass_receiver_lane_switch_threshold < 0.0 ||
         !std::isfinite(params_.opponent_goal_x) || !std::isfinite(params_.opponent_goal_y) ||
         !std::isfinite(params_.field_length) || !std::isfinite(params_.field_width) || params_.field_length <= 0.0 ||
         params_.field_width <= 0.0 || !std::isfinite(params_.pass_obstacle_clearance) ||

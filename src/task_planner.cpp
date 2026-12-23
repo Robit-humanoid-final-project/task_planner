@@ -59,6 +59,8 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.pass_kick_distance = declare_parameter<double>("pass_kick_distance", 1.3);
     fsm_params.pass_receiver_front_offset = declare_parameter<double>("pass_receiver_front_offset", 0.2);
     fsm_params.pass_receiver_lane_offset = declare_parameter<double>("pass_receiver_lane_offset", 0.2);
+    fsm_params.pass_receiver_lane_switch_threshold =
+        declare_parameter<double>("pass_receiver_lane_switch_threshold", 0.25);
     fsm_params.pass_receive_timeout = declare_parameter<double>("pass_receive_timeout", 3.0);
     fsm_params.first_pass_goal_clearance = declare_parameter<double>("first_pass_goal_clearance", 1.3);
     fsm_params.d_enter = declare_parameter<double>("d_enter", 0.45);

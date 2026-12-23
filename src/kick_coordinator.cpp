@@ -44,15 +44,19 @@ bool safe_pass_lane(const FieldPoint &ball, const FieldPoint &target, const Fiel
 }
 bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint &ball, const FieldPoint &landing,
                               double pass_heading, double current_receiver_x, double current_receiver_y,
-                              FieldPoint &receiver_position)
+                              int preferred_lane_side, FieldPoint &receiver_position, int &chosen_lane_side)
 {
     const double receiver_goal_heading = std::atan2(in.opponent_goal_y - landing.y, in.opponent_goal_x - landing.x);
     const double goal_forward_x = std::cos(receiver_goal_heading);
     const double goal_forward_y = std::sin(receiver_goal_heading);
     const double pass_normal_x = -std::sin(pass_heading);
     const double pass_normal_y = std::cos(pass_heading);
-    double best_receiver_distance = std::numeric_limits<double>::infinity();
-    bool found_position = false;
+    bool found_minus = false;
+    bool found_plus = false;
+    double minus_distance = std::numeric_limits<double>::infinity();
+    double plus_distance = std::numeric_limits<double>::infinity();
+    FieldPoint minus_position;
+    FieldPoint plus_position;
 
     for (const int side : {-1, 1})
     {
@@ -71,19 +75,73 @@ bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint 
             continue;
         }
 
-        if (!found_position || receiver_distance < best_receiver_distance)
+        if (side < 0)
         {
-            found_position = true;
-            best_receiver_distance = receiver_distance;
-            receiver_position = candidate;
+            found_minus = true;
+            minus_distance = receiver_distance;
+            minus_position = candidate;
+        }
+        else
+        {
+            found_plus = true;
+            plus_distance = receiver_distance;
+            plus_position = candidate;
         }
     }
 
-    return found_position;
+    if (preferred_lane_side == 0)
+    {
+        if (found_minus && (!found_plus || minus_distance <= plus_distance))
+        {
+            chosen_lane_side = -1;
+            receiver_position = minus_position;
+        }
+        else if (found_plus)
+        {
+            chosen_lane_side = 1;
+            receiver_position = plus_position;
+        }
+        else
+        {
+            chosen_lane_side = 0;
+            return false;
+        }
+        return true;
+    }
+
+    const bool preferred_minus = preferred_lane_side < 0;
+    const bool preferred_found = preferred_minus ? found_minus : found_plus;
+    const bool alternate_found = preferred_minus ? found_plus : found_minus;
+    const double preferred_distance = preferred_minus ? minus_distance : plus_distance;
+    const double alternate_distance = preferred_minus ? plus_distance : minus_distance;
+    const bool switch_lane =
+        alternate_found && (!preferred_found || alternate_distance + in.receiver_lane_switch_threshold < preferred_distance);
+    if (switch_lane)
+    {
+        chosen_lane_side = preferred_minus ? 1 : -1;
+        receiver_position = preferred_minus ? plus_position : minus_position;
+    }
+    else if (preferred_found)
+    {
+        chosen_lane_side = preferred_lane_side;
+        receiver_position = preferred_minus ? minus_position : plus_position;
+    }
+    else if (alternate_found)
+    {
+        chosen_lane_side = preferred_minus ? 1 : -1;
+        receiver_position = preferred_minus ? plus_position : minus_position;
+    }
+    else
+    {
+        chosen_lane_side = 0;
+        return false;
+    }
+    return true;
 }
 // 패스 목표 탐색
 bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, double receiver_y, double ball_x,
-                        double ball_y, double kick_distance, double &heading, double &target_x, double &target_y)
+                        double ball_y, double kick_distance, int preferred_lane_side, int &chosen_lane_side,
+                        double &heading, double &target_x, double &target_y)
 {
     if (!std::isfinite(ball_x) || !std::isfinite(ball_y) || !std::isfinite(kick_distance) ||
         !std::isfinite(in.opponent_goal_x) || !std::isfinite(in.opponent_goal_y) || !std::isfinite(in.field_length) ||
@@ -92,6 +150,7 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
         !std::isfinite(receiver_x) || !std::isfinite(receiver_y) || !std::isfinite(in.teammate_robot_x) ||
         !std::isfinite(in.teammate_robot_y) || !std::isfinite(in.receiver_front_offset) ||
         !std::isfinite(in.receiver_lane_offset) || in.field_length <= 0.0 || in.field_width <= 0.0 ||
+        !std::isfinite(in.receiver_lane_switch_threshold) || in.receiver_lane_switch_threshold < 0.0 ||
         in.obstacle_clearance < 0.0 || in.approach_standoff < 0.0 || in.first_pass_goal_clearance < 0.0 ||
         in.receiver_front_offset < 0.0 || in.receiver_lane_offset < 0.0)
     {
@@ -125,12 +184,13 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
             const FieldPoint landing{ball_x + kick_distance * std::cos(candidate_heading),
                                      ball_y + kick_distance * std::sin(candidate_heading)};
             FieldPoint receiver_position;
+            int candidate_lane_side = 0;
             const double forward_progress =
                 (landing.x - ball_x) * (goal_dx / goal_distance) + (landing.y - ball_y) * (goal_dy / goal_distance);
             if ((forward ? forward_progress <= 0.0 : forward_progress >= 0.0) ||
                 !safe_pass_lane(ball, landing, approach, in) ||
                 !choose_receiver_position(in, ball, landing, candidate_heading, receiver_x, receiver_y,
-                                          receiver_position))
+                                          preferred_lane_side, receiver_position, candidate_lane_side))
             {
                 continue;
             }
@@ -147,6 +207,7 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
                 heading = candidate_heading;
                 target_x = receiver_position.x;
                 target_y = receiver_position.y;
+                chosen_lane_side = candidate_lane_side;
             }
         }
 
@@ -168,9 +229,10 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
                 const FieldPoint landing{ball_x + kick_distance * std::cos(candidate_heading),
                                          ball_y + kick_distance * std::sin(candidate_heading)};
                 FieldPoint receiver_position;
+                int candidate_lane_side = 0;
                 if (!safe_pass_lane(ball, landing, approach, in) ||
                     !choose_receiver_position(in, ball, landing, candidate_heading, receiver_x, receiver_y,
-                                              receiver_position))
+                                              preferred_lane_side, receiver_position, candidate_lane_side))
                 {
                     continue;
                 }
@@ -184,6 +246,7 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
                     heading = candidate_heading;
                     target_x = receiver_position.x;
                     target_y = receiver_position.y;
+                    chosen_lane_side = candidate_lane_side;
                 }
             }
         }
@@ -298,6 +361,10 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
     const bool local_ball_available = in.ball_detected;
     const bool teammate_ball_available = teammate_available && in.teammate_ball_detected;
 
+    if (last_pass_count_ >= 0 && in.pass_count != last_pass_count_)
+    {
+        receiver_lane_side_ = 0;
+    }
     update_locked_kicker(locked_kicker_id_, last_pass_count_, in);
 
     if (!local_ball_available && !teammate_ball_available)
@@ -334,7 +401,8 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
     if (teammate_available)
     {
         out.receive_target_valid = choose_pass_target(in, receiver_x, receiver_y, out.kick_origin_x, out.kick_origin_y,
-                                                      kick_distance, out.pass_heading, out.receive_x, out.receive_y);
+                                                      kick_distance, receiver_lane_side_, receiver_lane_side_,
+                                                      out.pass_heading, out.receive_x, out.receive_y);
     }
     const bool first_pass_receiver_near_goal =
         teammate_available && in.pass_count == 0 && std::isfinite(in.first_pass_goal_clearance) &&
@@ -355,13 +423,16 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
             const FieldPoint approach{ball.x - in.approach_standoff * std::cos(heading),
                                       ball.y - in.approach_standoff * std::sin(heading)};
             FieldPoint receiver_position;
+            int chosen_lane_side = receiver_lane_side_;
             if (safe_pass_lane(ball, landing, approach, in) &&
-                choose_receiver_position(in, ball, landing, heading, receiver_x, receiver_y, receiver_position))
+                choose_receiver_position(in, ball, landing, heading, receiver_x, receiver_y, receiver_lane_side_,
+                                         receiver_position, chosen_lane_side))
             {
                 out.receive_target_valid = true;
                 out.pass_heading = heading;
                 out.receive_x = receiver_position.x;
                 out.receive_y = receiver_position.y;
+                receiver_lane_side_ = chosen_lane_side;
             }
         }
     }

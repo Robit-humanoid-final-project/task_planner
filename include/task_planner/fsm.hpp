@@ -60,6 +60,7 @@ struct FsmParams
     double pass_kick_distance = 1.3;         // m
     double pass_receiver_front_offset = 0.2; // m
     double pass_receiver_lane_offset = 0.2;  // m
+    double pass_receiver_lane_switch_threshold = 0.25; // m
     double pass_receive_timeout = 5.0;       // s
     double first_pass_goal_clearance = 1.3;  // m
     double opponent_goal_x = 4.5;

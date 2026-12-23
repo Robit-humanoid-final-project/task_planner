@@ -37,6 +37,7 @@ struct KickCoordinationInput
     double first_pass_goal_clearance{1.3};
     double receiver_front_offset{0.2};
     double receiver_lane_offset{0.2};
+    double receiver_lane_switch_threshold{0.25};
     double field_length{9.0};
     double field_width{6.0};
     double obstacle_clearance{0.25};
@@ -64,6 +65,7 @@ class KickCoordinator
     {
         locked_kicker_id_ = 0;
         last_pass_count_ = -1;
+        receiver_lane_side_ = 0;
     }
 
     KickDecision decide(const KickCoordinationInput &in, double kick_distance);
@@ -71,6 +73,7 @@ class KickCoordinator
   private:
     int locked_kicker_id_{0};
     int last_pass_count_{-1};
+    int receiver_lane_side_{0};
 };
 
 } // namespace task_planner
