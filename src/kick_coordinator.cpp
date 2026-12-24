@@ -75,8 +75,8 @@ bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint 
         }
         const double center_angle = std::atan2(dy, dx);
         const double offset = std::acos(std::clamp(
-            (radius * radius + distance * distance - other_radius * other_radius) / (2.0 * radius * distance),
-            -1.0, 1.0));
+            (radius * radius + distance * distance - other_radius * other_radius) / (2.0 * radius * distance), -1.0,
+            1.0));
         angles.push_back(center_angle - offset);
         angles.push_back(center_angle + offset);
     };
@@ -147,8 +147,8 @@ bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint 
     const double pass_sin = std::sin(pass_heading);
     const double pass_cos = std::cos(pass_heading);
     const auto consider = [&](const FieldPoint &candidate, bool lane_boundary = false) {
-        const double lane_distance = std::abs(-(candidate.x - landing.x) * pass_sin +
-                                              (candidate.y - landing.y) * pass_cos);
+        const double lane_distance =
+            std::abs(-(candidate.x - landing.x) * pass_sin + (candidate.y - landing.y) * pass_cos);
         if ((!lane_boundary && lane_distance < lane) || lane_distance == 0.0 || !inside_field(candidate, in) ||
             !clear_of_obstacles(candidate, candidate, in) || !clear_of_obstacles(receiver, candidate, in))
         {
@@ -193,9 +193,8 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
         !std::isfinite(receiver_x) || !std::isfinite(receiver_y) || !std::isfinite(in.teammate_robot_x) ||
         !std::isfinite(in.teammate_robot_y) || !std::isfinite(in.receiver_distance) ||
         !std::isfinite(in.receiver_lane_offset) || in.field_length <= 0.0 || in.field_width <= 0.0 ||
-        in.receiver_distance <= 0.0 || in.receiver_lane_offset > in.receiver_distance ||
-        in.obstacle_clearance < 0.0 || in.approach_standoff < 0.0 || in.first_pass_goal_clearance < 0.0 ||
-        in.receiver_lane_offset < 0.0)
+        in.receiver_distance <= 0.0 || in.receiver_lane_offset > in.receiver_distance || in.obstacle_clearance < 0.0 ||
+        in.approach_standoff < 0.0 || in.first_pass_goal_clearance < 0.0 || in.receiver_lane_offset < 0.0)
     {
         return false;
     }
@@ -270,7 +269,8 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
                                          ball_y + kick_distance * std::sin(candidate_heading)};
                 FieldPoint receiver_position;
                 if (!safe_pass_lane(ball, landing, approach, in) ||
-                    !choose_receiver_position(in, landing, candidate_heading, receiver_x, receiver_y, receiver_position))
+                    !choose_receiver_position(in, landing, candidate_heading, receiver_x, receiver_y,
+                                              receiver_position))
                 {
                     continue;
                 }
@@ -329,27 +329,6 @@ void estimate_ball_position(const KickCoordinationInput &in, bool local_ball_ava
     }
 }
 
-bool ball_observed_far_from_kicker(const KickCoordinationInput &in, int locked_kicker_id)
-{
-    const bool teammate_available = in.teammate_data_fresh && in.teammate_playing;
-    const bool teammate_ball_available = teammate_available && in.teammate_ball_detected;
-    if (locked_kicker_id == in.robot_id)
-    {
-        return (in.ball_detected && ball_far_from_kicker(in.ball_x, in.ball_y, in.robot_x, in.robot_y)) ||
-               (teammate_ball_available &&
-                ball_far_from_kicker(in.teammate_ball_x, in.teammate_ball_y, in.robot_x, in.robot_y));
-    }
-    if (locked_kicker_id == in.teammate_robot_id)
-    {
-        return (teammate_ball_available &&
-                ball_far_from_kicker(in.teammate_ball_x, in.teammate_ball_y, in.teammate_robot_x,
-                                     in.teammate_robot_y)) ||
-               (in.ball_detected && ball_far_from_kicker(in.ball_x, in.ball_y, in.teammate_robot_x,
-                                                         in.teammate_robot_y));
-    }
-    return false;
-}
-
 void update_locked_kicker(int &locked_kicker_id, int &last_pass_count, const KickCoordinationInput &in)
 {
     if (last_pass_count < 0)
@@ -360,11 +339,6 @@ void update_locked_kicker(int &locked_kicker_id, int &last_pass_count, const Kic
     {
         if (in.pass_count > last_pass_count && locked_kicker_id != 0)
         {
-            if (!ball_observed_far_from_kicker(in, locked_kicker_id))
-            {
-                // Keep the previous count so a later ball observation can complete the handoff.
-                return;
-            }
             const int pass_count_delta = in.pass_count - last_pass_count;
             if (pass_count_delta % 2 != 0)
             {

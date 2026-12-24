@@ -60,12 +60,12 @@
     pass_kick_distance: 2.0
     pass_receiver_distance: 0.60
     pass_receiver_lane_offset: 0.60 # 패스 경로에서 수직거리 offset 이상인 곳만 receiver 좌표 후보 허용
-    pass_receive_timeout: 3.0
+    pass_receive_timeout: 10.0 # 킥 명령 이후 kicker 공 0.7m 이탈 또는 receiver 비전 탐지 확인 제한 (초)
     first_pass_goal_clearance: 1.4
     pass_obstacle_clearance: 0.35
     pass_approach_standoff: 0.30
     teammate_data_timeout_seconds: 1.0
-    receive_target_stable_distance: 0.6 # m, receiver 좌표 좌, 우 변경 히스테리시스
+    receive_target_stable_distance: 0.9 # m, receiver 좌표 좌, 우 변경 히스테리시스
     receive_target_stable_frames: 3
 
     # 보행

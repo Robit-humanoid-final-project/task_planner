@@ -47,13 +47,13 @@ struct FsmParams
 
     bool single_robot_mode = false;
 
-    float nav_pos_tolerance = default_nav_pos_tolerance;     // m
-    float nav_theta_tolerance = default_nav_theta_tolerance; // rad
-    float receiver_pos_tolerance = default_nav_pos_tolerance; // m
+    float nav_pos_tolerance = default_nav_pos_tolerance;          // m
+    float nav_theta_tolerance = default_nav_theta_tolerance;      // rad
+    float receiver_pos_tolerance = default_nav_pos_tolerance;     // m
     float receiver_theta_tolerance = default_nav_theta_tolerance; // rad
     float receiver_ready_hysteresis = 2.0f;
-    float ready_nav_pos_tolerance = 0.10f;                   // m
-    float ready_nav_theta_tolerance = 0.15f;                 // rad
+    float ready_nav_pos_tolerance = 0.10f;   // m
+    float ready_nav_theta_tolerance = 0.15f; // rad
     ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};
     ReadyTarget ready_target_robot2{-1.0f, -1.0f, 0.0f};
 
@@ -67,7 +67,7 @@ struct FsmParams
     double pass_receiver_front_offset = 0.2;           // m
     double pass_receiver_lane_offset = 0.5;            // m
     double pass_receiver_lane_switch_threshold = 0.25; // m
-    double pass_receive_timeout = 5.0;                 // s
+    double pass_receive_timeout = 5.0;                 // s from the kick command
     double first_pass_goal_clearance = 1.3;            // m
     double pass_obstacle_clearance = 0.25;
     double pass_approach_standoff = 0.30;
@@ -134,6 +134,7 @@ struct FsmInput
     int teammate_sub_state = 0;
     bool teammate_penalty_active = false;
     int teammate_pass_count = 0;
+    double teammate_pass_kick_elapsed = -1.0;
     float teammate_global_theta = 0.0f;
     float teammate_robot_global_x = 0.0f;
     float teammate_robot_global_y = 0.0f;
@@ -188,6 +189,7 @@ struct FsmOutput
     bool pass_landing_valid = false;
     double pass_landing_x = 0.0;
     double pass_landing_y = 0.0;
+    double pass_kick_elapsed = -1.0;
 
     // 상태 전이 이벤트 플래그 (로깅/디버깅용)
     bool kick_end_timed_out = false;
@@ -232,7 +234,7 @@ class TaskFsm
         bool valid_ball_for_tracking{false};
         bool valid_global_robot_pose{false};
         bool teammate_ball_far_from_kicker{false};
-        bool pass_ball_far_from_kicker{false};
+        bool local_ball_far_from_kicker{false};
 
         bool teammate_data_usable{false};
         bool teammate_is_playing{false};
@@ -292,8 +294,9 @@ class TaskFsm
 
     bool has_nav_target_{false};
     NavCmdOut last_nav_target_;
-    double pass_wait_started_at_{-1.0};
-    bool pass_ball_observed_far_{false};
+    double pass_kick_started_at_{-1.0};
+    bool pass_kick_sent_{false};
+    bool pass_kick_confirmed_{false};
     double last_walk_update_seconds_{0.0};
     bool has_last_walk_update_{false};
 };

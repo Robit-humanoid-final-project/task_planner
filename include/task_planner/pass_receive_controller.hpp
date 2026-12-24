@@ -33,6 +33,7 @@ struct PassReceiveInput
     double teammate_robot_global_x{0.0};
     double teammate_robot_global_y{0.0};
     int teammate_pass_count{0};
+    double teammate_pass_kick_elapsed{-1.0};
 
     int pass_count{0};
     bool receive_target_valid{false};
@@ -41,6 +42,7 @@ struct PassReceiveInput
     double receive_heading{0.0};
 
     double receive_timeout{5.0};
+    double kick_delay_seconds{2.0};
     double approach_standoff{0.30};
     double nav_pos_tolerance{0.15};
     double field_length{9.0};
@@ -53,6 +55,7 @@ struct PassReceiveInput
 struct PassReceiveOutput
 {
     bool pass_received{false};
+    bool pass_confirmed{false};
     bool timed_out{false};
     bool search{false};
 
@@ -88,10 +91,17 @@ class PassReceiveController
     {
         return shared_ball_observed_;
     }
+    bool has_pass_attempt() const
+    {
+        return pass_attempt_seen_;
+    }
 
   private:
-    double wait_started_at_{-1.0};
     bool timed_out_{false};
+    bool pass_attempt_seen_{false};
+    double fallback_kick_started_at_{-1.0};
+    double passing_started_at_{-1.0};
+    bool fallback_wait_seen_{false};
 
     bool shared_ball_observed_{false};
     double shared_ball_x_{0.0};

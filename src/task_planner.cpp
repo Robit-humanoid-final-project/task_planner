@@ -91,8 +91,7 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.vision_alignment.tol_yaw = declare_parameter<double>("vision_tol_yaw", 0.1);
     fsm_params.vision_alignment.align_exit_margin_x = declare_parameter<double>("vision_align_exit_margin_x", 0.01);
     fsm_params.vision_alignment.align_exit_margin_y = declare_parameter<double>("vision_align_exit_margin_y", 0.01);
-    fsm_params.vision_alignment.align_exit_margin_yaw =
-        declare_parameter<double>("vision_align_exit_margin_yaw", 0.02);
+    fsm_params.vision_alignment.align_exit_margin_yaw = declare_parameter<double>("vision_align_exit_margin_yaw", 0.02);
     fsm_params.vision_alignment.align_exit_frames = declare_parameter<int>("vision_align_exit_frames", 3);
     fsm_params.vision_alignment.kp_x = declare_parameter<double>("vision_kp_x", 40.0);
     fsm_params.vision_alignment.kp_y = declare_parameter<double>("vision_kp_y", 40.0);
@@ -217,6 +216,7 @@ void TaskPlanner::team_data_callback(const teamData &msg)
     input_.teammate_penalty_active = msg.penalty_active;
     input_.teammate_robot_id = msg.robot_id;
     input_.teammate_pass_count = msg.pass_count;
+    input_.teammate_pass_kick_elapsed = msg.pass_kick_elapsed;
     input_.teammate_coordination_valid = msg.coordination_valid;
     input_.teammate_kicker_id = msg.kicker_id;
     input_.teammate_kick_origin_x = msg.kick_origin_x;
@@ -242,6 +242,7 @@ TaskPlanner::teamData TaskPlanner::build_team_data(const FsmOutput &out) const
     team_data.main_state = static_cast<uint8_t>(fsm_.main_state());
     team_data.sub_state = static_cast<uint8_t>(fsm_.play_sub_state());
     team_data.pass_count = fsm_.pass_count();
+    team_data.pass_kick_elapsed = out.pass_kick_elapsed;
     team_data.robot_x = input_.robot_global_x;
     team_data.robot_y = input_.robot_global_y;
     team_data.robot_theta = input_.robot_global_theta;
@@ -250,9 +251,8 @@ TaskPlanner::teamData TaskPlanner::build_team_data(const FsmOutput &out) const
     team_data.ball_detected = input_.is_vision_fresh && input_.ball_position(ball_x, ball_y);
     team_data.ball_x = team_data.ball_detected ? ball_x : 0.0;
     team_data.ball_y = team_data.ball_detected ? ball_y : 0.0;
-    team_data.ball_dist = team_data.ball_detected ? std::hypot(ball_x - input_.robot_global_x,
-                                                               ball_y - input_.robot_global_y)
-                                                  : 0.0;
+    team_data.ball_dist =
+        team_data.ball_detected ? std::hypot(ball_x - input_.robot_global_x, ball_y - input_.robot_global_y) : 0.0;
     team_data.coordination_valid = out.coordination_valid;
     team_data.kicker_id = out.kicker_id;
     team_data.kick_origin_x = out.kick_origin_x;
@@ -343,9 +343,8 @@ bool TaskPlanner::is_vision_fresh() const
 void TaskPlanner::refresh_fsm_input()
 {
     input_.is_vision_fresh = is_vision_fresh();
-    input_.ball_rel_detected =
-        ball_rel_detected_ && last_ball_observation_time_.nanoseconds() != 0 &&
-        (this->now() - last_ball_observation_time_).seconds() <= vision_timeout_;
+    input_.ball_rel_detected = ball_rel_detected_ && last_ball_observation_time_.nanoseconds() != 0 &&
+                               (this->now() - last_ball_observation_time_).seconds() <= vision_timeout_;
     input_.robot_id = robot_id_;
     const auto now = std::chrono::steady_clock::now();
     input_.now_seconds = std::chrono::duration<double>(now.time_since_epoch()).count();
