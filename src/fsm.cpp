@@ -73,12 +73,47 @@ bool is_in_kick_motion(PlaySubState state)
     return state == PlaySubState::PASS_KICK || state == PlaySubState::SHOOT_KICK;
 }
 
-bool receiver_at_target(const FsmInput &in, const KickDecision &decision, float position_tolerance)
+bool receiver_at_target(const FsmInput &in, const KickDecision &decision, float position_tolerance,
+                        float theta_tolerance, float hysteresis, bool &ready)
 {
-    return decision.receive_target_valid && std::isfinite(decision.receive_x) && std::isfinite(decision.receive_y) &&
-           std::isfinite(in.teammate_robot_global_x) && std::isfinite(in.teammate_robot_global_y) &&
-           std::hypot(in.teammate_robot_global_x - decision.receive_x,
-                      in.teammate_robot_global_y - decision.receive_y) <= position_tolerance;
+    if (!decision.receive_target_valid || !std::isfinite(decision.receive_x) || !std::isfinite(decision.receive_y) ||
+        !std::isfinite(in.teammate_robot_global_x) || !std::isfinite(in.teammate_robot_global_y) ||
+        !std::isfinite(in.teammate_global_theta))
+    {
+        ready = false;
+        return false;
+    }
+
+    double heading = decision.receive_heading;
+    if (decision.pass_landing_valid && std::isfinite(decision.pass_landing_x) && std::isfinite(decision.pass_landing_y) &&
+        std::hypot(decision.pass_landing_x - decision.receive_x, decision.pass_landing_y - decision.receive_y) > 1e-6)
+    {
+        heading = std::atan2(decision.pass_landing_y - decision.receive_y, decision.pass_landing_x - decision.receive_x);
+    }
+    else if (std::isfinite(decision.kick_origin_x) && std::isfinite(decision.kick_origin_y) &&
+             std::hypot(decision.kick_origin_x - decision.receive_x, decision.kick_origin_y - decision.receive_y) >
+                 1e-6)
+    {
+        heading = std::atan2(decision.kick_origin_y - decision.receive_y, decision.kick_origin_x - decision.receive_x);
+    }
+    if (!std::isfinite(heading))
+    {
+        ready = false;
+        return false;
+    }
+
+    const double position_error =
+        std::hypot(in.teammate_robot_global_x - decision.receive_x, in.teammate_robot_global_y - decision.receive_y);
+    const double theta_error = std::abs(std::remainder(in.teammate_global_theta - heading, 2.0 * std::acos(-1.0)));
+    if (position_error <= position_tolerance && theta_error <= theta_tolerance)
+    {
+        ready = true;
+    }
+    else if (position_error > position_tolerance * hysteresis || theta_error > theta_tolerance * hysteresis)
+    {
+        ready = false;
+    }
+    return ready;
 }
 
 // 컨트롤러 입력 변환
@@ -268,6 +303,7 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.nav_theta_tolerance) || params_.nav_theta_tolerance < 0.0f ||
         !std::isfinite(params_.receiver_pos_tolerance) || params_.receiver_pos_tolerance <= 0.0f ||
         !std::isfinite(params_.receiver_theta_tolerance) || params_.receiver_theta_tolerance <= 0.0f ||
+        !std::isfinite(params_.receiver_ready_hysteresis) || params_.receiver_ready_hysteresis < 1.0f ||
         !std::isfinite(params_.ready_nav_pos_tolerance) || params_.ready_nav_pos_tolerance < 0.0f ||
         !std::isfinite(params_.ready_nav_theta_tolerance) || params_.ready_nav_theta_tolerance < 0.0f)
     {
@@ -377,6 +413,7 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
 
     main_state_ = next_main;
     align_count_ = 0;
+    receiver_ready_ = false;
     if (next_main == MainState::INITIAL)
     {
         kick_coordinator_.reset();
@@ -454,6 +491,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
     case PlaySubState::PASS_KICK:
         stop_output(out);
         pass_ball_observed_far_ = false;
+        receiver_ready_ = false;
         kick_motion_.reset(in.now_seconds);
         break;
 
@@ -479,6 +517,16 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
 void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 {
     const PlayingContext context = make_playing_context(in, out);
+    if (pass_count_ == 0 && context.teammate_is_playing && context.kick_decision.is_kicker &&
+        is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE))
+    {
+        receiver_at_target(in, context.kick_decision, params_.receiver_pos_tolerance, params_.receiver_theta_tolerance,
+                           params_.receiver_ready_hysteresis, receiver_ready_);
+    }
+    else
+    {
+        receiver_ready_ = false;
+    }
     if ((play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::PASS_WAIT) &&
         pass_count_ > 0 && context.pass_ball_far_from_kicker)
     {
@@ -932,7 +980,7 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
             {
                 if (params_.single_robot_mode ||
                     (context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE) &&
-                     receiver_at_target(in, kick_decision, params_.receiver_pos_tolerance)))
+                     receiver_ready_))
                 {
                     change_play_sub_state(PlaySubState::PASS_KICK, in, out);
                 }

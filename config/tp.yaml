@@ -35,8 +35,9 @@
 
     nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
-    receiver_pos_tolerance: 0.30 # m, receiver 위치 허용 범위
-    receiver_theta_tolerance: 0.45 # rad, receiver theta 허용 범위
+    receiver_pos_tolerance: 0.25 # m, receiver 위치 허용 범위
+    receiver_theta_tolerance: 0.35 # rad, receiver theta 허용 범위
+    receiver_ready_hysteresis: 2.0 # tolerance * hysteresis만큼 ready 유지
     ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정 허용 범위
     ready_nav_theta_tolerance: 0.15 # rad, READY theta 허용 범위
     # 1이 상단

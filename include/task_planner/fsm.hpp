@@ -51,6 +51,7 @@ struct FsmParams
     float nav_theta_tolerance = default_nav_theta_tolerance; // rad
     float receiver_pos_tolerance = default_nav_pos_tolerance; // m
     float receiver_theta_tolerance = default_nav_theta_tolerance; // rad
+    float receiver_ready_hysteresis = 2.0f;
     float ready_nav_pos_tolerance = 0.10f;                   // m
     float ready_nav_theta_tolerance = 0.15f;                 // rad
     ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};
@@ -287,6 +288,7 @@ class TaskFsm
     int detect_count_{0};
     int lost_count_{0};
     int align_count_{0};
+    bool receiver_ready_{false};
 
     bool has_nav_target_{false};
     NavCmdOut last_nav_target_;
