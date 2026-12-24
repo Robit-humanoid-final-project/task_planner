@@ -168,6 +168,9 @@ void TaskPlanner::vision_observ_callback(const VSObserv::SharedPtr msg)
 {
     input_.ball_rel_x = msg->ball[0]; // x
     input_.ball_rel_y = msg->ball[1]; // y
+    ball_rel_detected_ = msg->status == 0 && std::isfinite(input_.ball_rel_x) && std::isfinite(input_.ball_rel_y) &&
+                         std::hypot(input_.ball_rel_x, input_.ball_rel_y) > 1e-4;
+    last_ball_observation_time_ = this->now();
 }
 void TaskPlanner::world_model_callback(const worldModel::SharedPtr msg)
 {
@@ -238,11 +241,13 @@ TaskPlanner::teamData TaskPlanner::build_team_data(const FsmOutput &out) const
     team_data.robot_x = input_.robot_global_x;
     team_data.robot_y = input_.robot_global_y;
     team_data.robot_theta = input_.robot_global_theta;
-    team_data.ball_detected = input_.ball_detected && input_.is_vision_fresh;
-    team_data.ball_x = input_.ball_global_x;
-    team_data.ball_y = input_.ball_global_y;
-    team_data.ball_dist = team_data.ball_detected ? std::hypot(input_.ball_global_x - input_.robot_global_x,
-                                                               input_.ball_global_y - input_.robot_global_y)
+    double ball_x = 0.0;
+    double ball_y = 0.0;
+    team_data.ball_detected = input_.is_vision_fresh && input_.ball_position(ball_x, ball_y);
+    team_data.ball_x = team_data.ball_detected ? ball_x : 0.0;
+    team_data.ball_y = team_data.ball_detected ? ball_y : 0.0;
+    team_data.ball_dist = team_data.ball_detected ? std::hypot(ball_x - input_.robot_global_x,
+                                                               ball_y - input_.robot_global_y)
                                                   : 0.0;
     team_data.coordination_valid = out.coordination_valid;
     team_data.kicker_id = out.kicker_id;
@@ -334,6 +339,9 @@ bool TaskPlanner::is_vision_fresh() const
 void TaskPlanner::refresh_fsm_input()
 {
     input_.is_vision_fresh = is_vision_fresh();
+    input_.ball_rel_detected =
+        ball_rel_detected_ && last_ball_observation_time_.nanoseconds() != 0 &&
+        (this->now() - last_ball_observation_time_).seconds() <= vision_timeout_;
     input_.robot_id = robot_id_;
     const auto now = std::chrono::steady_clock::now();
     input_.now_seconds = std::chrono::duration<double>(now.time_since_epoch()).count();

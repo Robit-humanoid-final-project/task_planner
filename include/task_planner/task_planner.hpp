@@ -79,6 +79,8 @@ class TaskPlanner : public rclcpp::Node
     void world_model_callback(const worldModel::SharedPtr msg);
     bool has_world_model_{false};
     rclcpp::Time last_vision_time_{0, 0, RCL_ROS_TIME};
+    rclcpp::Time last_ball_observation_time_{0, 0, RCL_ROS_TIME};
+    bool ball_rel_detected_{false};
     double vision_timeout_{0.12};
     bool is_vision_fresh() const;
 

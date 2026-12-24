@@ -113,6 +113,7 @@ struct FsmInput
 
     bool is_vision_fresh = false;
     bool ball_detected = false;
+    bool ball_rel_detected = false;
     BallCameraEdges ball_camera_edges;
     double ball_rel_x = 0.0;
     double ball_rel_y = 0.0;
@@ -147,6 +148,8 @@ struct FsmInput
     bool teammate_pass_landing_valid = false;
     double teammate_pass_landing_x = 0.0;
     double teammate_pass_landing_y = 0.0;
+
+    bool ball_position(double &x, double &y) const;
 };
 
 struct FsmOutput
@@ -221,9 +224,12 @@ class TaskFsm
         bool ball_detected{false};
         double ball_dist{0.0};
         bool valid_ball_position{false};
+        bool valid_local_ball_position{false};
         bool valid_ball_for_navigation{false};
         bool valid_ball_for_tracking{false};
         bool valid_global_robot_pose{false};
+        bool teammate_ball_far_from_kicker{false};
+        bool pass_ball_far_from_kicker{false};
 
         bool teammate_data_usable{false};
         bool teammate_is_playing{false};
@@ -247,6 +253,8 @@ class TaskFsm
     bool handle_support(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
 
     void set_approach_command(FsmOutput &out, const KickDecision &kick_decision);
+    bool approach_shared_ball(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    void search_for_ball(const FsmInput &in, FsmOutput &out);
     void handle_search(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_approach(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_align(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
@@ -279,6 +287,7 @@ class TaskFsm
     int align_count_{0};
 
     double pass_wait_started_at_{-1.0};
+    bool pass_ball_observed_far_{false};
     double last_walk_update_seconds_{0.0};
     bool has_last_walk_update_{false};
 };

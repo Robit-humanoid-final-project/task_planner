@@ -11,7 +11,10 @@ struct PassReceiveInput
     bool teammate_is_passing{false};
     bool pass_complete{false};
     bool valid_ball_position{false};
+    bool local_ball_detected{false};
     bool valid_global_robot_pose{false};
+    bool local_ball_far_from_kicker{false};
+    bool nav_arrived{false};
 
     double ball_rel_x{0.0};
     double ball_rel_y{0.0};
@@ -39,6 +42,7 @@ struct PassReceiveInput
 
     double receive_timeout{5.0};
     double approach_standoff{0.30};
+    double nav_pos_tolerance{0.15};
     double field_length{9.0};
     double field_width{6.0};
 
@@ -50,6 +54,7 @@ struct PassReceiveOutput
 {
     bool pass_received{false};
     bool timed_out{false};
+    bool search{false};
 
     bool navigation_valid{false};
     double navigation_x{0.0};
@@ -60,6 +65,9 @@ struct PassReceiveOutput
 bool valid_shared_ball_position(bool teammate_data_usable, bool teammate_ball_detected, double x, double y,
                                 double teammate_robot_x, double teammate_robot_y, double field_length,
                                 double field_width);
+
+bool ball_approach_target(double ball_x, double ball_y, double robot_x, double robot_y, double standoff,
+                          double &target_x, double &target_y, double &heading);
 
 class PassReceiveController
 {
@@ -76,11 +84,18 @@ class PassReceiveController
     {
         return timed_out_;
     }
+    bool has_shared_ball() const
+    {
+        return shared_ball_observed_;
+    }
 
   private:
     double wait_started_at_{-1.0};
     bool timed_out_{false};
-    bool ball_confirmed_{false};
+
+    bool shared_ball_observed_{false};
+    double shared_ball_x_{0.0};
+    double shared_ball_y_{0.0};
 
     bool target_frozen_{false};
     bool target_initialized_{false};

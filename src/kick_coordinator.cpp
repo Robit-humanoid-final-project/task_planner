@@ -329,18 +329,23 @@ void estimate_ball_position(const KickCoordinationInput &in, bool local_ball_ava
     }
 }
 
-bool only_kicker_detects_near_ball(const KickCoordinationInput &in, int locked_kicker_id)
+bool ball_observed_far_from_kicker(const KickCoordinationInput &in, int locked_kicker_id)
 {
     const bool teammate_available = in.teammate_data_fresh && in.teammate_playing;
     const bool teammate_ball_available = teammate_available && in.teammate_ball_detected;
-    if (locked_kicker_id == in.robot_id && in.ball_detected && !teammate_ball_available)
+    if (locked_kicker_id == in.robot_id)
     {
-        return !ball_far_from_kicker(in.ball_x, in.ball_y, in.robot_x, in.robot_y);
+        return (in.ball_detected && ball_far_from_kicker(in.ball_x, in.ball_y, in.robot_x, in.robot_y)) ||
+               (teammate_ball_available &&
+                ball_far_from_kicker(in.teammate_ball_x, in.teammate_ball_y, in.robot_x, in.robot_y));
     }
-    if (locked_kicker_id == in.teammate_robot_id && teammate_ball_available && !in.ball_detected)
+    if (locked_kicker_id == in.teammate_robot_id)
     {
-        return !ball_far_from_kicker(in.teammate_ball_x, in.teammate_ball_y, in.teammate_robot_x,
-                                     in.teammate_robot_y);
+        return (teammate_ball_available &&
+                ball_far_from_kicker(in.teammate_ball_x, in.teammate_ball_y, in.teammate_robot_x,
+                                     in.teammate_robot_y)) ||
+               (in.ball_detected && ball_far_from_kicker(in.ball_x, in.ball_y, in.teammate_robot_x,
+                                                         in.teammate_robot_y));
     }
     return false;
 }
@@ -355,10 +360,7 @@ void update_locked_kicker(int &locked_kicker_id, int &last_pass_count, const Kic
     {
         if (in.pass_count > last_pass_count && locked_kicker_id != 0)
         {
-            const bool teammate_ball_available =
-                in.teammate_data_fresh && in.teammate_playing && in.teammate_ball_detected;
-            if ((!in.ball_detected && !teammate_ball_available) ||
-                only_kicker_detects_near_ball(in, locked_kicker_id))
+            if (!ball_observed_far_from_kicker(in, locked_kicker_id))
             {
                 // Keep the previous count so a later ball observation can complete the handoff.
                 return;
