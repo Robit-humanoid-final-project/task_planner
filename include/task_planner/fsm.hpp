@@ -49,6 +49,8 @@ struct FsmParams
 
     float nav_pos_tolerance = default_nav_pos_tolerance;     // m
     float nav_theta_tolerance = default_nav_theta_tolerance; // rad
+    float receiver_pos_tolerance = default_nav_pos_tolerance; // m
+    float receiver_theta_tolerance = default_nav_theta_tolerance; // rad
     float ready_nav_pos_tolerance = 0.10f;                   // m
     float ready_nav_theta_tolerance = 0.15f;                 // rad
     ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};

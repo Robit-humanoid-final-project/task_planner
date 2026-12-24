@@ -40,6 +40,8 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.single_robot_mode = declare_parameter<bool>("single_robot_mode", false);
     fsm_params.nav_pos_tolerance = declare_parameter<double>("nav_pos_tolerance", 0.15);
     fsm_params.nav_theta_tolerance = declare_parameter<double>("nav_theta_tolerance", 0.20);
+    fsm_params.receiver_pos_tolerance = declare_parameter<double>("receiver_pos_tolerance", 0.15);
+    fsm_params.receiver_theta_tolerance = declare_parameter<double>("receiver_theta_tolerance", 0.20);
     fsm_params.ready_nav_pos_tolerance = declare_parameter<double>("ready_nav_pos_tolerance", 0.10);
     fsm_params.ready_nav_theta_tolerance = declare_parameter<double>("ready_nav_theta_tolerance", 0.15);
     fsm_params.ready_target_robot1.x = declare_parameter<double>("ready_target_robot1_x", -1.0);

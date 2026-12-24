@@ -75,11 +75,10 @@ bool is_in_kick_motion(PlaySubState state)
 
 bool receiver_at_target(const FsmInput &in, const KickDecision &decision, float position_tolerance)
 {
-    const double tolerance = position_tolerance > 0.0f ? position_tolerance : default_nav_pos_tolerance;
     return decision.receive_target_valid && std::isfinite(decision.receive_x) && std::isfinite(decision.receive_y) &&
            std::isfinite(in.teammate_robot_global_x) && std::isfinite(in.teammate_robot_global_y) &&
            std::hypot(in.teammate_robot_global_x - decision.receive_x,
-                      in.teammate_robot_global_y - decision.receive_y) <= tolerance;
+                      in.teammate_robot_global_y - decision.receive_y) <= position_tolerance;
 }
 
 // 컨트롤러 입력 변환
@@ -215,7 +214,7 @@ PassReceiveInput make_pass_receive_input(const FsmInput &in, const FsmParams &pa
 
     receive_in.receive_timeout = params.pass_receive_timeout;
     receive_in.approach_standoff = params.pass_approach_standoff;
-    receive_in.nav_pos_tolerance = params.nav_pos_tolerance;
+    receive_in.nav_pos_tolerance = params.receiver_pos_tolerance;
     receive_in.field_length = params.field_length;
     receive_in.field_width = params.field_width;
     receive_in.target_stable_distance = params.receive_target_stable_distance;
@@ -267,6 +266,8 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.pass_approach_standoff) || params_.pass_approach_standoff < 0.0 ||
         !std::isfinite(params_.nav_pos_tolerance) || params_.nav_pos_tolerance < 0.0f ||
         !std::isfinite(params_.nav_theta_tolerance) || params_.nav_theta_tolerance < 0.0f ||
+        !std::isfinite(params_.receiver_pos_tolerance) || params_.receiver_pos_tolerance <= 0.0f ||
+        !std::isfinite(params_.receiver_theta_tolerance) || params_.receiver_theta_tolerance <= 0.0f ||
         !std::isfinite(params_.ready_nav_pos_tolerance) || params_.ready_nav_pos_tolerance < 0.0f ||
         !std::isfinite(params_.ready_nav_theta_tolerance) || params_.ready_nav_theta_tolerance < 0.0f)
     {
@@ -788,7 +789,7 @@ bool TaskFsm::approach_shared_ball(const FsmInput &in, FsmOutput &out, const Pla
     double heading = 0.0;
     const double distance = std::hypot(in.teammate_ball_global_x - in.robot_global_x,
                                        in.teammate_ball_global_y - in.robot_global_y);
-    if (in.nav_arrived && distance <= params_.nav_pos_tolerance)
+    if (in.nav_arrived && distance <= params_.receiver_pos_tolerance)
     {
         search_for_ball(in, out);
     }
@@ -796,6 +797,8 @@ bool TaskFsm::approach_shared_ball(const FsmInput &in, FsmOutput &out, const Pla
                                   in.robot_global_y, 0.0, x, y, heading))
     {
         set_navigation_output(out, params_, x, y, heading);
+        out.nav.pos_tol = params_.receiver_pos_tolerance;
+        out.nav.theta_tol = params_.receiver_theta_tolerance;
     }
     else
     {
@@ -929,7 +932,7 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
             {
                 if (params_.single_robot_mode ||
                     (context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE) &&
-                     receiver_at_target(in, kick_decision, params_.nav_pos_tolerance)))
+                     receiver_at_target(in, kick_decision, params_.receiver_pos_tolerance)))
                 {
                     change_play_sub_state(PlaySubState::PASS_KICK, in, out);
                 }
@@ -1030,6 +1033,8 @@ void TaskFsm::handle_receive(const FsmInput &in, FsmOutput &out, const PlayingCo
     {
         set_navigation_output(out, params_, receive_out.navigation_x, receive_out.navigation_y,
                               receive_out.navigation_theta);
+        out.nav.pos_tol = params_.receiver_pos_tolerance;
+        out.nav.theta_tol = params_.receiver_theta_tolerance;
     }
     else if (receive_out.search)
     {
