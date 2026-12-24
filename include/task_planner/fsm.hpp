@@ -239,6 +239,7 @@ class TaskFsm
         bool teammate_data_usable{false};
         bool teammate_is_playing{false};
         bool teammate_is_passing{false};
+        bool teammate_penalty_recovery{false};
         bool backup_coordinator{false};
 
         KickDecision kick_decision;
@@ -292,6 +293,8 @@ class TaskFsm
     int align_count_{0};
     bool receiver_ready_{false};
     bool teammate_data_seen_{false};
+    bool teammate_playing_seen_{false};
+    bool teammate_penalty_recovery_{false};
 
     bool has_nav_target_{false};
     NavCmdOut last_nav_target_;

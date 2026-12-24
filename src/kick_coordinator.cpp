@@ -406,10 +406,17 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
     KickDecision out;
     const bool teammate_available = in.teammate_data_fresh && in.teammate_playing;
     const bool local_ball_available = in.ball_detected;
-    const bool teammate_ball_available = in.teammate_data_fresh && in.teammate_ball_detected;
+    const bool teammate_ball_available =
+        in.teammate_data_fresh && in.teammate_ball_detected && !in.teammate_penalty_recovery;
 
     const int previous_pass_count = last_pass_count_;
     update_locked_kicker(locked_kicker_id_, last_pass_count_, in);
+    if (in.teammate_penalty_recovery && (locked_kicker_id_ == 0 || locked_kicker_id_ == in.teammate_robot_id))
+    {
+        locked_kicker_id_ = in.robot_id;
+        last_decision_ = {};
+        receive_target_filter_.reset();
+    }
     if (previous_pass_count >= 0 && in.pass_count < previous_pass_count)
     {
         last_decision_ = {};
@@ -470,7 +477,7 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
 
     const double receiver_x = out.is_kicker ? in.teammate_robot_x : in.robot_x;
     const double receiver_y = out.is_kicker ? in.teammate_robot_y : in.robot_y;
-    if (teammate_available)
+    if (teammate_available && !in.teammate_penalty_recovery)
     {
         out.receive_target_valid = choose_pass_target(in, receiver_x, receiver_y, out.kick_origin_x, out.kick_origin_y,
                                                       kick_distance, out.pass_heading, out.receive_x, out.receive_y);
@@ -479,8 +486,8 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
         teammate_available && in.pass_count == 0 && std::isfinite(in.first_pass_goal_clearance) &&
         in.first_pass_goal_clearance >= 0.0 && std::isfinite(receiver_x) && std::isfinite(receiver_y) &&
         std::hypot(receiver_x - in.opponent_goal_x, receiver_y - in.opponent_goal_y) <= in.first_pass_goal_clearance;
-    if (!out.receive_target_valid && !first_pass_receiver_near_goal && out.ball_available &&
-        valid_goal_pass_configuration(in, out, kick_distance))
+    if (!out.receive_target_valid && !first_pass_receiver_near_goal && !in.teammate_penalty_recovery &&
+        out.ball_available && valid_goal_pass_configuration(in, out, kick_distance))
     {
         const double goal_dx = in.opponent_goal_x - out.kick_origin_x;
         const double goal_dy = in.opponent_goal_y - out.kick_origin_y;

@@ -31,6 +31,7 @@ struct KickCoordinationInput
 
     bool teammate_data_fresh{false};
     bool teammate_playing{false};
+    bool teammate_penalty_recovery{false};
     bool allow_solo_kicker{false};
     int teammate_robot_id{2};
     double teammate_robot_x{0.0};
