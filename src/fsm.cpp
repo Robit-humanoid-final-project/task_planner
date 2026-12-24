@@ -11,6 +11,37 @@ namespace
 
 constexpr int coordination_leader_robot_id = 1;
 
+std::vector<AlignObstacle> vision_obstacles_in_field(const FsmInput &in)
+{
+    std::vector<AlignObstacle> obstacles;
+    if (!in.vision_obstacles_fresh || !std::isfinite(in.robot_global_x) || !std::isfinite(in.robot_global_y) ||
+        !std::isfinite(in.robot_global_theta))
+    {
+        return obstacles;
+    }
+    const double c = std::cos(in.robot_global_theta);
+    const double s = std::sin(in.robot_global_theta);
+    for (const auto &obstacle : in.vision_obstacles)
+    {
+        if (std::isfinite(obstacle.x) && std::isfinite(obstacle.y))
+        {
+            obstacles.push_back({in.robot_global_x + c * obstacle.x - s * obstacle.y,
+                                 in.robot_global_y + s * obstacle.x + c * obstacle.y});
+        }
+    }
+    return obstacles;
+}
+
+std::vector<FieldPoint> coordination_obstacles(const FsmInput &in)
+{
+    std::vector<FieldPoint> obstacles = in.obstacles;
+    for (const auto &obstacle : vision_obstacles_in_field(in))
+    {
+        obstacles.push_back({obstacle.x, obstacle.y});
+    }
+    return obstacles;
+}
+
 // 출력 헬퍼
 NavCmdOut ready_nav_command(const FsmParams &params, int robot_id)
 {
@@ -146,7 +177,7 @@ KickCoordinationInput make_kick_coordination_input(const FsmInput &in, const Fsm
     kick_input.teammate_ball_y = in.teammate_ball_global_y;
     kick_input.teammate_robot_theta = in.teammate_global_theta;
 
-    kick_input.opponent_goal_x = params.opponent_goal_x;
+    kick_input.opponent_goal_x = params.opponent_goal_center_x();
     kick_input.opponent_goal_y = params.opponent_goal_y;
     kick_input.first_pass_goal_clearance = params.first_pass_goal_clearance;
     kick_input.receiver_distance = params.pass_receiver_distance;
@@ -159,7 +190,7 @@ KickCoordinationInput make_kick_coordination_input(const FsmInput &in, const Fsm
     kick_input.field_width = params.field_width;
     kick_input.obstacle_clearance = params.pass_obstacle_clearance;
     kick_input.approach_standoff = params.pass_approach_standoff;
-    kick_input.obstacles = in.obstacles;
+    kick_input.obstacles = coordination_obstacles(in);
 
     return kick_input;
 }
@@ -308,9 +339,22 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.first_pass_goal_clearance) || params_.first_pass_goal_clearance < 0.0 ||
         !std::isfinite(params_.pass_receiver_distance) || params_.pass_receiver_distance <= 0.0 ||
         !std::isfinite(params_.pass_receiver_lane_offset) || params_.pass_receiver_lane_offset < 0.0 ||
-        params_.pass_receiver_lane_offset > params_.pass_receiver_distance || !std::isfinite(params_.opponent_goal_x) ||
-        !std::isfinite(params_.opponent_goal_y) || !std::isfinite(params_.field_length) ||
-        !std::isfinite(params_.field_width) || params_.field_length <= 0.0 || params_.field_width <= 0.0 ||
+        params_.pass_receiver_lane_offset > params_.pass_receiver_distance ||
+        !std::isfinite(params_.opponent_goal_x1) || !std::isfinite(params_.opponent_goal_x2) ||
+        params_.opponent_goal_x1 >= params_.opponent_goal_x2 || !std::isfinite(params_.opponent_goal_y) ||
+        !std::isfinite(params_.opponent_goal_width) || !std::isfinite(params_.opponent_goal_margin) ||
+        params_.opponent_goal_margin < 0.0 || params_.opponent_goal_width <= 2.0 * params_.opponent_goal_margin ||
+        !std::isfinite(params_.shoot_obstacle_clearance) || params_.shoot_obstacle_clearance < 0.0 ||
+        !std::isfinite(params_.shoot_heading_hysteresis) || params_.shoot_heading_hysteresis < 0.0 ||
+        !std::isfinite(params_.shoot_obstacle_near_ball_distance) || params_.shoot_obstacle_near_ball_distance < 0.0 ||
+        !std::isfinite(params_.shoot_obstacle_near_ball_clearance) ||
+        params_.shoot_obstacle_near_ball_clearance < 0.0 || !std::isfinite(params_.shoot_escape_distance) ||
+        params_.shoot_escape_distance <= 0.0 || !std::isfinite(params_.shoot_escape_field_margin) ||
+        params_.shoot_escape_field_margin < 0.0 || !std::isfinite(params_.shoot_escape_robot_standoff) ||
+        params_.shoot_escape_robot_standoff < 0.0 || !std::isfinite(params_.shoot_escape_repeat_distance) ||
+        params_.shoot_escape_repeat_distance <= 0.0 || !std::isfinite(params_.field_length) ||
+        !std::isfinite(params_.field_width) || params_.field_length <= 2.0 * params_.shoot_escape_field_margin ||
+        params_.field_width <= 2.0 * params_.shoot_escape_field_margin ||
         !std::isfinite(params_.pass_obstacle_clearance) || params_.pass_obstacle_clearance < 0.0 ||
         !std::isfinite(params_.pass_approach_standoff) || params_.pass_approach_standoff < 0.0 ||
         !std::isfinite(params_.nav_pos_tolerance) || params_.nav_pos_tolerance < 0.0f ||
@@ -438,6 +482,9 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
     if (next_main == MainState::INITIAL)
     {
         kick_coordinator_.reset();
+        has_escape_kick_ = false;
+        has_shoot_escape_heading_ = false;
+        shoot_escape_active_ = false;
     }
     pass_kick_started_at_ = -1.0;
     pass_kick_sent_ = false;
@@ -482,6 +529,9 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
     if (play_sub_state_ == PlaySubState::ALIGN && next_sub != PlaySubState::ALIGN)
     {
         vision_aligner_.clear_alignment();
+        has_shoot_heading_ = false;
+        shoot_escape_active_ = false;
+        has_shoot_escape_heading_ = false;
     }
     play_sub_state_ = next_sub;
     align_count_ = 0;
@@ -497,8 +547,8 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         break;
 
     case PlaySubState::APPROACH: {
-        const float target_theta = static_cast<float>(
-            std::atan2(params_.opponent_goal_y - in.ball_global_y, params_.opponent_goal_x - in.ball_global_x));
+        const float target_theta = static_cast<float>(std::atan2(params_.opponent_goal_y - in.ball_global_y,
+                                                                 params_.opponent_goal_center_x() - in.ball_global_x));
         set_navigation_output(out, params_, in.ball_global_x, in.ball_global_y, target_theta);
         break;
     }
@@ -880,7 +930,7 @@ void TaskFsm::handle_play_sub_state(const FsmInput &in, FsmOutput &out, const Pl
 void TaskFsm::set_approach_command(FsmOutput &out, const KickDecision &kick_decision)
 {
     const double goal_heading = std::atan2(params_.opponent_goal_y - kick_decision.kick_origin_y,
-                                           params_.opponent_goal_x - kick_decision.kick_origin_x);
+                                           params_.opponent_goal_center_x() - kick_decision.kick_origin_x);
     const double target_theta =
         pass_count_ == 0 && kick_decision.receive_target_valid ? kick_decision.pass_heading : goal_heading;
     const double approach_x = kick_decision.kick_origin_x - params_.pass_approach_standoff * std::cos(target_theta);
@@ -1010,9 +1060,18 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     align_in.ball_x = in.ball_rel_x;
     align_in.ball_y = in.ball_rel_y;
     align_in.now_seconds = in.now_seconds;
+    if (in.vision_obstacles_fresh)
+    {
+        align_in.obstacles = in.vision_obstacles;
+    }
     const KickDecision &kick_decision = context.kick_decision;
-    if (pass_count_ == 0 && !kick_decision.receive_target_valid && !params_.single_robot_mode &&
-        !context.teammate_penalty_recovery)
+    const bool shooting = pass_count_ > 0 || params_.single_robot_mode || context.teammate_penalty_recovery;
+    if (!shooting && shoot_escape_active_)
+    {
+        shoot_escape_active_ = false;
+        has_shoot_escape_heading_ = false;
+    }
+    if (pass_count_ == 0 && !kick_decision.receive_target_valid && !shooting)
     {
         vision_aligner_.clear_alignment();
         align_count_ = 0;
@@ -1022,14 +1081,85 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     double ball_x = in.ball_global_x;
     double ball_y = in.ball_global_y;
     in.ball_position(ball_x, ball_y);
-    const double target_heading =
-        pass_count_ == 0 && kick_decision.receive_target_valid && !context.teammate_penalty_recovery
-            ? kick_decision.pass_heading
-            : std::atan2(params_.opponent_goal_y - ball_y, params_.opponent_goal_x - ball_x);
+    double target_heading = kick_decision.pass_heading;
+    if (shooting)
+    {
+        std::vector<AlignObstacle> obstacles = vision_obstacles_in_field(in);
+        for (const auto &obstacle : in.obstacles)
+        {
+            obstacles.push_back({obstacle.x, obstacle.y});
+        }
+        const ShootTargetParams shoot_params{params_.opponent_goal_x1,
+                                             params_.opponent_goal_x2,
+                                             params_.opponent_goal_y,
+                                             params_.opponent_goal_width,
+                                             params_.opponent_goal_margin,
+                                             params_.shoot_obstacle_clearance,
+                                             params_.shoot_heading_hysteresis,
+                                             params_.shoot_obstacle_near_ball_distance,
+                                             params_.shoot_obstacle_near_ball_clearance,
+                                             params_.shoot_escape_distance,
+                                             params_.shoot_escape_field_margin,
+                                             params_.shoot_escape_robot_standoff,
+                                             params_.field_length,
+                                             params_.field_width};
+        const ShootTarget shot =
+            choose_shoot_target(ball_x, ball_y, obstacles, shoot_params, has_shoot_heading_, shoot_heading_);
+        if (shot.valid)
+        {
+            if (shoot_escape_active_)
+            {
+                vision_aligner_.clear_alignment();
+                align_count_ = 0;
+            }
+            shoot_escape_active_ = false;
+            has_shoot_escape_heading_ = false;
+            target_heading = shot.heading;
+            shoot_heading_ = target_heading;
+            has_shoot_heading_ = true;
+        }
+        else
+        {
+            const bool already_escaped_here =
+                has_escape_kick_ && std::hypot(ball_x - escape_kick_ball_x_, ball_y - escape_kick_ball_y_) <
+                                        params_.shoot_escape_repeat_distance;
+            const ShootTarget escape =
+                already_escaped_here
+                    ? ShootTarget{}
+                    : choose_escape_target(ball_x, ball_y, in.robot_global_theta, obstacles, shoot_params,
+                                           has_shoot_escape_heading_, shoot_escape_heading_);
+            if (!escape.valid)
+            {
+                vision_aligner_.clear_alignment();
+                align_count_ = 0;
+                shoot_escape_active_ = false;
+                has_shoot_escape_heading_ = false;
+                set_walk_output(out, 0.0, 0.0, 0.0);
+                return;
+            }
+            if (!shoot_escape_active_)
+            {
+                vision_aligner_.clear_alignment();
+                align_count_ = 0;
+            }
+            shoot_escape_active_ = true;
+            has_shoot_escape_heading_ = true;
+            shoot_escape_heading_ = escape.heading;
+            target_heading = escape.heading;
+            has_shoot_heading_ = false;
+        }
+    }
     align_in.yaw_err = std::remainder(target_heading - in.robot_global_theta, 2.0 * std::acos(-1.0));
+    align_in.escape_alignment = shoot_escape_active_;
 
     const AlignOutput align_out = vision_aligner_.compute(align_in);
 
+    if (align_out.obstacle_blocked)
+    {
+        align_count_ = 0;
+        set_walk_output(out, 0.0, 0.0, 0.0);
+        return;
+    }
     if (align_out.is_aligned)
     {
         if (align_out.within_exit_tolerance)
@@ -1043,7 +1173,14 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
             std::abs(walk_limiter_.last_vx()) <= 1e-6 && std::abs(walk_limiter_.last_vy()) <= 1e-6 &&
             std::abs(walk_limiter_.last_vyaw()) <= params_.kick_entry_yaw_tolerance)
         {
-            if (pass_count_ == 0 && !context.teammate_penalty_recovery)
+            if (shoot_escape_active_)
+            {
+                has_escape_kick_ = true;
+                escape_kick_ball_x_ = ball_x;
+                escape_kick_ball_y_ = ball_y;
+                change_play_sub_state(PlaySubState::SHOOT_KICK, in, out);
+            }
+            else if (pass_count_ == 0 && !context.teammate_penalty_recovery)
             {
                 if (params_.single_robot_mode ||
                     (context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::RECEIVE) &&

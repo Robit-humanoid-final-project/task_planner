@@ -28,15 +28,26 @@
     teamDataRx_topic_name: "/Team2Data"
 
     # field, navigation
-    opponent_goal_x: 4.5
+    opponent_goal_x1: 4.0
+    opponent_goal_x2: 5.0
     opponent_goal_y: 0.0
+    opponent_goal_width: 1.8 # m, 골대 폭 (실제 골라인은 x1과 x2의 중점)
+    opponent_goal_margin: 0.10 # m, 골대 기둥과 공 반지름 여유
+    shoot_obstacle_clearance: 0.35 # m, 슛 경로의 장애물 회피 거리
+    shoot_heading_hysteresis: 0.05 # rad, 안전한 기존 슛 방향 유지
+    shoot_obstacle_near_ball_distance: 0.30 # m, 공 주변에서는 아래의 더 작은 경로 여유 사용
+    shoot_obstacle_near_ball_clearance: 0.15 # m, 공 바로 옆 장애물은 경로와 이 거리 이상이면 허용
+    shoot_escape_distance: 1.0 # m, 장애물로 슛이 막히면 공을 걷어낼 예상 거리 (필드 경계 검사에도 사용)
+    shoot_escape_field_margin: 0.35 # m, 걷어낸 공이 필드 경계에서 떨어질 최소 거리
+    shoot_escape_robot_standoff: 0.30 # m, 걷어내기 정렬 시 공 뒤 로봇 위치의 필드 경계 검사
+    shoot_escape_repeat_distance: 0.20 # m, 이전 탈출 킥 위치에서 공이 이 거리 이상 이동해야 다시 탈출 킥 허용
     field_length: 9.0
     field_width: 6.0
 
     nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
-    receiver_pos_tolerance: 0.35 # m, receiver 위치 허용 범위
-    receiver_theta_tolerance: 0.40 # rad, receiver theta 허용 범위
+    receiver_pos_tolerance: 0.50 # m, receiver 위치 허용 범위
+    receiver_theta_tolerance: 0.45 # rad, receiver theta 허용 범위
     receiver_ready_hysteresis: 2.0 # tolerance * hysteresis만큼 ready 유지
     ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정 허용 범위
     ready_nav_theta_tolerance: 0.15 # rad, READY theta 허용 범위
@@ -121,3 +132,9 @@
 
     vision_minimum_translation_speed: 6.0 # vision 정렬 x, y 최솟값
     vision_camera_edge_recovery_speed: 20.0
+    vision_obstacle_clearance: 0.18 # m, ALIGN 중 로봇 원점과 장애물 최소 거리 (가까운 측면 장애물은 정렬 유지)
+    vision_obstacle_avoid_distance: 0.60 # m, 이동 방향에 장애물이 있을 때 회피 시작 거리
+    vision_obstacle_ball_clearance: 0.18 # m, 공 앞쪽 킥 궤적을 검사할 추가 거리
+    vision_obstacle_kick_half_width: 0.10 # m, 발 위치 기준 킥 궤적의 좌우 안전 폭
+    vision_obstacle_kick_reach: 0.15 # m, 발이 앞으로 뻗는 거리
+    vision_obstacle_avoid_speed: 15.0 # 장애물 회피 보행 명령

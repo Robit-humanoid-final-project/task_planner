@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 namespace task_planner
 {
 
@@ -24,12 +26,20 @@ struct BallCameraEdges
     bool right{false};
 };
 
+struct AlignObstacle
+{
+    double x{0.0};
+    double y{0.0};
+};
+
 struct AlignInput
 {
     double ball_x{0.0};
     double ball_y{0.0};
     double yaw_err{0.0};
     double now_seconds{0.0};
+    bool escape_alignment{false};
+    std::vector<AlignObstacle> obstacles;
 };
 
 struct AlignOutput
@@ -40,7 +50,41 @@ struct AlignOutput
     KickFoot foot{KickFoot::NONE}; // 정렬 기준 발
     bool is_aligned{false};
     bool within_exit_tolerance{false};
+    bool obstacle_blocked{false};
 };
+
+struct ShootTargetParams
+{
+    double goal_x1{4.0};
+    double goal_x2{5.0};
+    double goal_y{0.0};
+    double goal_width{1.8};
+    double goal_margin{0.10};
+    double obstacle_clearance{0.35};
+    double heading_hysteresis{0.05};
+    double near_ball_distance{0.30};
+    double near_ball_clearance{0.15};
+    double escape_distance{1.0};
+    double escape_field_margin{0.35};
+    double escape_robot_standoff{0.30};
+    double field_length{9.0};
+    double field_width{6.0};
+};
+
+struct ShootTarget
+{
+    bool valid{false};
+    double x{0.0};
+    double y{0.0};
+    double heading{0.0};
+};
+
+ShootTarget choose_shoot_target(double ball_x, double ball_y, const std::vector<AlignObstacle> &obstacles,
+                                const ShootTargetParams &params, bool has_previous_heading = false,
+                                double previous_heading = 0.0);
+ShootTarget choose_escape_target(double ball_x, double ball_y, double robot_heading,
+                                 const std::vector<AlignObstacle> &obstacles, const ShootTargetParams &params,
+                                 bool has_previous_heading = false, double previous_heading = 0.0);
 
 struct VisionAlignmentParams
 {
@@ -75,6 +119,12 @@ struct VisionAlignmentParams
 
     double minimum_translation_speed{4.0};
     double camera_edge_recovery_speed{20.0};
+    double obstacle_clearance{0.18};
+    double obstacle_avoid_distance{0.60};
+    double obstacle_ball_clearance{0.18};
+    double obstacle_kick_half_width{0.10};
+    double obstacle_kick_reach{0.15};
+    double obstacle_avoid_speed{15.0};
 };
 
 class VisionAlignment
@@ -93,6 +143,7 @@ class VisionAlignment
 
   private:
     KickFoot selectFoot(double ball_y);
+    void avoid_obstacles(const AlignInput &in, AlignOutput &out);
     KickFoot selected_foot_{KickFoot::NONE};
     bool yaw_centered_{false};
     bool aligned_{false};
@@ -131,6 +182,12 @@ class VisionAlignment
 
     double minimum_translation_speed_{4.0};
     double camera_edge_recovery_speed_{20.0};
+    double obstacle_clearance_{0.18};
+    double obstacle_avoid_distance_{0.60};
+    double obstacle_ball_clearance_{0.18};
+    double obstacle_kick_half_width_{0.10};
+    double obstacle_kick_reach_{0.15};
+    double obstacle_avoid_speed_{15.0};
 };
 
 } // namespace task_planner

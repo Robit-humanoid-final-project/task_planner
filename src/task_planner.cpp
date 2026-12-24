@@ -74,8 +74,20 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     walk_zero_yaw_command_ = declare_parameter<double>("walk_zero_yaw_command", 0.0);
     fsm_params.walk_zero_yaw_command = walk_zero_yaw_command_;
     fsm_params.kick_entry_yaw_tolerance = declare_parameter<double>("kick_entry_yaw_tolerance", 0.0);
-    fsm_params.opponent_goal_x = declare_parameter<double>("opponent_goal_x", 4.5);
+    fsm_params.opponent_goal_x1 = declare_parameter<double>("opponent_goal_x1", 4.0);
+    fsm_params.opponent_goal_x2 = declare_parameter<double>("opponent_goal_x2", 5.0);
     fsm_params.opponent_goal_y = declare_parameter<double>("opponent_goal_y", 0.0);
+    fsm_params.opponent_goal_width = declare_parameter<double>("opponent_goal_width", 1.8);
+    fsm_params.opponent_goal_margin = declare_parameter<double>("opponent_goal_margin", 0.10);
+    fsm_params.shoot_obstacle_clearance = declare_parameter<double>("shoot_obstacle_clearance", 0.35);
+    fsm_params.shoot_heading_hysteresis = declare_parameter<double>("shoot_heading_hysteresis", 0.05);
+    fsm_params.shoot_obstacle_near_ball_distance = declare_parameter<double>("shoot_obstacle_near_ball_distance", 0.30);
+    fsm_params.shoot_obstacle_near_ball_clearance =
+        declare_parameter<double>("shoot_obstacle_near_ball_clearance", 0.15);
+    fsm_params.shoot_escape_distance = declare_parameter<double>("shoot_escape_distance", 1.0);
+    fsm_params.shoot_escape_field_margin = declare_parameter<double>("shoot_escape_field_margin", 0.35);
+    fsm_params.shoot_escape_robot_standoff = declare_parameter<double>("shoot_escape_robot_standoff", 0.30);
+    fsm_params.shoot_escape_repeat_distance = declare_parameter<double>("shoot_escape_repeat_distance", 0.20);
     fsm_params.field_length = declare_parameter<double>("field_length", 9.0);
     fsm_params.field_width = declare_parameter<double>("field_width", 6.0);
     fsm_params.pass_obstacle_clearance = declare_parameter<double>("pass_obstacle_clearance", 0.35);
@@ -110,6 +122,15 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
         declare_parameter<double>("vision_minimum_translation_speed", 6.0);
     fsm_params.vision_alignment.camera_edge_recovery_speed =
         declare_parameter<double>("vision_camera_edge_recovery_speed", 20.0);
+    fsm_params.vision_alignment.obstacle_clearance = declare_parameter<double>("vision_obstacle_clearance", 0.18);
+    fsm_params.vision_alignment.obstacle_avoid_distance =
+        declare_parameter<double>("vision_obstacle_avoid_distance", 0.60);
+    fsm_params.vision_alignment.obstacle_ball_clearance =
+        declare_parameter<double>("vision_obstacle_ball_clearance", 0.18);
+    fsm_params.vision_alignment.obstacle_kick_half_width =
+        declare_parameter<double>("vision_obstacle_kick_half_width", 0.10);
+    fsm_params.vision_alignment.obstacle_kick_reach = declare_parameter<double>("vision_obstacle_kick_reach", 0.15);
+    fsm_params.vision_alignment.obstacle_avoid_speed = declare_parameter<double>("vision_obstacle_avoid_speed", 15.0);
     fsm_ = TaskFsm(fsm_params);
 
     // topic pub, sub, QoS 추후 변경
@@ -174,6 +195,19 @@ void TaskPlanner::vision_observ_callback(const VSObserv::SharedPtr msg)
     ball_rel_detected_ = msg->status == 0 && std::isfinite(input_.ball_rel_x) && std::isfinite(input_.ball_rel_y) &&
                          std::hypot(input_.ball_rel_x, input_.ball_rel_y) > 1e-4;
     last_ball_observation_time_ = this->now();
+    vision_obstacles_available_ = msg->status == 0 || msg->status == 1 || msg->status == 4;
+    input_.vision_obstacles.clear();
+    if (vision_obstacles_available_)
+    {
+        for (const auto &obstacle : msg->obstacles)
+        {
+            if (std::isfinite(obstacle.x) && std::isfinite(obstacle.y) && std::isfinite(obstacle.confidence) &&
+                obstacle.confidence > 0.0f)
+            {
+                input_.vision_obstacles.push_back({obstacle.x, obstacle.y});
+            }
+        }
+    }
 }
 void TaskPlanner::world_model_callback(const worldModel::SharedPtr msg)
 {
@@ -345,6 +379,8 @@ void TaskPlanner::refresh_fsm_input()
     input_.is_vision_fresh = is_vision_fresh();
     input_.ball_rel_detected = ball_rel_detected_ && last_ball_observation_time_.nanoseconds() != 0 &&
                                (this->now() - last_ball_observation_time_).seconds() <= vision_timeout_;
+    input_.vision_obstacles_fresh = vision_obstacles_available_ && last_ball_observation_time_.nanoseconds() != 0 &&
+                                    (this->now() - last_ball_observation_time_).seconds() <= vision_timeout_;
     input_.robot_id = robot_id_;
     const auto now = std::chrono::steady_clock::now();
     input_.now_seconds = std::chrono::duration<double>(now.time_since_epoch()).count();

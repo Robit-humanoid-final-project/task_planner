@@ -57,10 +57,26 @@ struct FsmParams
     ReadyTarget ready_target_robot1{-1.0f, 1.0f, 0.0f};
     ReadyTarget ready_target_robot2{-1.0f, -1.0f, 0.0f};
 
-    double opponent_goal_x = 4.5;
+    double opponent_goal_x1 = 4.0;
+    double opponent_goal_x2 = 5.0;
     double opponent_goal_y = 0.0;
+    double opponent_goal_width = 1.8;
+    double opponent_goal_margin = 0.10;
+    double shoot_obstacle_clearance = 0.35;
+    double shoot_heading_hysteresis = 0.05;
+    double shoot_obstacle_near_ball_distance = 0.30;
+    double shoot_obstacle_near_ball_clearance = 0.15;
+    double shoot_escape_distance = 1.0;
+    double shoot_escape_field_margin = 0.35;
+    double shoot_escape_robot_standoff = 0.30;
+    double shoot_escape_repeat_distance = 0.20;
     double field_length = 9.0;
     double field_width = 6.0;
+
+    double opponent_goal_center_x() const
+    {
+        return (opponent_goal_x1 + opponent_goal_x2) / 2.0;
+    }
 
     double pass_kick_distance = 1.3;                   // m
     double pass_receiver_distance = 0.6;               // m
@@ -120,6 +136,8 @@ struct FsmInput
     BallCameraEdges ball_camera_edges;
     double ball_rel_x = 0.0;
     double ball_rel_y = 0.0;
+    bool vision_obstacles_fresh = false;
+    std::vector<AlignObstacle> vision_obstacles;
 
     float robot_global_x = 0.0f;
     float robot_global_y = 0.0f;
@@ -295,6 +313,14 @@ class TaskFsm
     bool teammate_data_seen_{false};
     bool teammate_playing_seen_{false};
     bool teammate_penalty_recovery_{false};
+    bool has_shoot_heading_{false};
+    double shoot_heading_{0.0};
+    bool shoot_escape_active_{false};
+    bool has_shoot_escape_heading_{false};
+    double shoot_escape_heading_{0.0};
+    bool has_escape_kick_{false};
+    double escape_kick_ball_x_{0.0};
+    double escape_kick_ball_y_{0.0};
 
     bool has_nav_target_{false};
     NavCmdOut last_nav_target_;
