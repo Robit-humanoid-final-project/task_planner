@@ -35,8 +35,8 @@
 
     nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
-    receiver_pos_tolerance: 0.25 # m, receiver 위치 허용 범위
-    receiver_theta_tolerance: 0.35 # rad, receiver theta 허용 범위
+    receiver_pos_tolerance: 0.35 # m, receiver 위치 허용 범위
+    receiver_theta_tolerance: 0.40 # rad, receiver theta 허용 범위
     receiver_ready_hysteresis: 2.0 # tolerance * hysteresis만큼 ready 유지
     ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정 허용 범위
     ready_nav_theta_tolerance: 0.15 # rad, READY theta 허용 범위
@@ -65,7 +65,7 @@
     pass_obstacle_clearance: 0.35
     pass_approach_standoff: 0.30
     teammate_data_timeout_seconds: 1.0
-    receive_target_stable_distance: 0.4 # receiver 좌표 좌, 우 변경 히스테리시스
+    receive_target_stable_distance: 0.6 # m, receiver 좌표 좌, 우 변경 히스테리시스
     receive_target_stable_frames: 3
 
     # 보행
