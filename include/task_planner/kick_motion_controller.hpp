@@ -19,6 +19,7 @@ struct KickMotionOutput
     KickFoot kick_foot{KickFoot::RIGHT};
     bool completed{false};
     bool end_timed_out{false};
+    bool raise_vision{false};
 };
 
 class KickMotionController

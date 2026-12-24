@@ -1076,6 +1076,11 @@ bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_sho
     out.is_shoot = motion.is_shoot;
     out.kick_foot = motion.kick_foot;
     out.kick_end_timed_out = motion.end_timed_out;
+    if (motion.raise_vision)
+    {
+        out.send_vision_cmd = true;
+        out.vision_mode = 1;
+    }
     return motion.completed;
 }
 

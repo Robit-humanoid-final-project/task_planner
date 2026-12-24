@@ -35,11 +35,13 @@ KickMotionOutput KickMotionController::update(const KickMotionInput &in, bool is
         if (in.motion_done)
         {
             finished_at_ = in.now_seconds;
+            out.raise_vision = true;
         }
         else if (in.now_seconds - kick_started_at_ >= end_timeout_seconds)
         {
             finished_at_ = in.now_seconds;
             out.end_timed_out = true;
+            out.raise_vision = true;
         }
     }
 
