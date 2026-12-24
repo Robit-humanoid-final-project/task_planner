@@ -33,7 +33,7 @@
     field_length: 9.0
     field_width: 6.0
 
-    nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
+    nav_pos_tolerance: 0.25 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
     ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정 허용 범위
     ready_nav_theta_tolerance: 0.15 # rad, READY theta 허용 범위
@@ -93,11 +93,11 @@
     vision_right_kick_y: -0.095
     vision_foot_switch_hysteresis: 0.04
 
-    vision_tol_x: 0.075
-    vision_tol_y: 0.035
+    vision_tol_x: 0.070
+    vision_tol_y: 0.030
     vision_tol_yaw: 0.1 # ~= +- 5.7 degree
-    vision_align_exit_margin_x: 0.01 # m, align 유지 히스테리시스
-    vision_align_exit_margin_y: 0.01
+    vision_align_exit_margin_x: 0.02 # m, align 유지 히스테리시스
+    vision_align_exit_margin_y: 0.02
     vision_align_exit_margin_yaw: 0.02 # rad
 
     vision_kp_x: 40.0
