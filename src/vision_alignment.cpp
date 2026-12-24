@@ -27,7 +27,8 @@ VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
         !std::isfinite(params.align_exit_margin_yaw) || params.align_exit_margin_yaw < 0.0 ||
         params.align_exit_frames <= 0)
     {
-        throw std::invalid_argument("vision alignment exit margins must be finite and non-negative, and exit frames positive");
+        throw std::invalid_argument(
+            "vision alignment exit margins must be finite and non-negative, and exit frames positive");
     }
 
     left_kick_ = {params.left_kick_x, params.left_kick_y};

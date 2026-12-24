@@ -5,8 +5,7 @@
 namespace task_planner
 {
 
-WalkCommandLimiter::WalkCommandLimiter(double max_translation_change_per_second,
-                                       double max_yaw_change_per_second)
+WalkCommandLimiter::WalkCommandLimiter(double max_translation_change_per_second, double max_yaw_change_per_second)
     : max_translation_change_per_second_(max_translation_change_per_second),
       max_yaw_change_per_second_(max_yaw_change_per_second)
 {

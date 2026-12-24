@@ -25,8 +25,8 @@ class KickMotionController
 {
   public:
     void reset(double now_seconds);
-    KickMotionOutput update(const KickMotionInput &in, bool is_shoot, KickFoot foot,
-                            double kick_delay_seconds = 2.0, double end_timeout_seconds = 5.0);
+    KickMotionOutput update(const KickMotionInput &in, bool is_shoot, KickFoot foot, double kick_delay_seconds = 2.0,
+                            double end_timeout_seconds = 5.0);
 
   private:
     double prepare_started_at_{-1.0};
