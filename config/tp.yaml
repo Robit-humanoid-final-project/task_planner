@@ -96,12 +96,13 @@
     vision_right_kick_y: -0.095
     vision_foot_switch_hysteresis: 0.04
 
-    vision_tol_x: 0.070
+    vision_tol_x: 0.065
     vision_tol_y: 0.030
     vision_tol_yaw: 0.1 # ~= +- 5.7 degree
-    vision_align_exit_margin_x: 0.02 # m, align 유지 히스테리시스
+    vision_align_exit_margin_x: 0.03 # m, align 유지 히스테리시스
     vision_align_exit_margin_y: 0.02
-    vision_align_exit_margin_yaw: 0.02 # rad
+    vision_align_exit_margin_yaw: 0.03 # rad
+    vision_align_exit_frames: 4 # 이탈 허용 범위 밖의 연속 프레임 수
 
     vision_kp_x: 40.0
     vision_kp_y: 40.0

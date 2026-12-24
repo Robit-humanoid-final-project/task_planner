@@ -968,11 +968,15 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
 
     if (align_out.is_aligned)
     {
-        align_count_++;
+        if (align_out.within_exit_tolerance)
+        {
+            align_count_++;
+        }
         active_kick_foot_ = align_out.foot;
         set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw);
 
-        if (align_count_ >= params_.min_align_frames && std::abs(walk_limiter_.last_vx()) <= 1e-6 &&
+        if (align_out.within_exit_tolerance && align_count_ >= params_.min_align_frames &&
+            std::abs(walk_limiter_.last_vx()) <= 1e-6 &&
             std::abs(walk_limiter_.last_vy()) <= 1e-6 &&
             std::abs(walk_limiter_.last_vyaw()) <= params_.kick_entry_yaw_tolerance)
         {

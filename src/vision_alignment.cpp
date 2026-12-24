@@ -24,9 +24,10 @@ VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
 {
     if (!std::isfinite(params.align_exit_margin_x) || params.align_exit_margin_x < 0.0 ||
         !std::isfinite(params.align_exit_margin_y) || params.align_exit_margin_y < 0.0 ||
-        !std::isfinite(params.align_exit_margin_yaw) || params.align_exit_margin_yaw < 0.0)
+        !std::isfinite(params.align_exit_margin_yaw) || params.align_exit_margin_yaw < 0.0 ||
+        params.align_exit_frames <= 0)
     {
-        throw std::invalid_argument("vision alignment exit margins must be finite and non-negative");
+        throw std::invalid_argument("vision alignment exit margins must be finite and non-negative, and exit frames positive");
     }
 
     left_kick_ = {params.left_kick_x, params.left_kick_y};
@@ -38,6 +39,7 @@ VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
     align_exit_margin_x_ = params.align_exit_margin_x;
     align_exit_margin_y_ = params.align_exit_margin_y;
     align_exit_margin_yaw_ = params.align_exit_margin_yaw;
+    align_exit_frames_ = params.align_exit_frames;
     kp_x_ = params.kp_x;
     kp_y_ = params.kp_y;
     kp_yaw_ = params.kp_yaw;
@@ -65,6 +67,7 @@ void VisionAlignment::clear_alignment()
 {
     aligned_ = false;
     aligned_foot_ = KickFoot::NONE;
+    align_exit_count_ = 0;
 }
 
 AlignOutput VisionAlignment::compute(const AlignInput &in)
@@ -81,6 +84,10 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     const bool y_ok = std::abs(err_y) <= tol_y_;
     const bool yaw_ok = std::abs(in.yaw_err) <= tol_yaw_;
     const bool within_tolerance = x_ok && y_ok && yaw_ok;
+    const bool x_retained = err_x >= -align_exit_margin_x_ && err_x <= tol_x_ + align_exit_margin_x_;
+    const bool y_retained = std::abs(err_y) <= tol_y_ + align_exit_margin_y_;
+    const bool yaw_retained = std::abs(in.yaw_err) <= tol_yaw_ + align_exit_margin_yaw_;
+    out.within_exit_tolerance = x_retained && y_retained && yaw_retained;
     if (aligned_ && aligned_foot_ != out.foot)
     {
         clear_alignment();
@@ -89,13 +96,15 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
     {
         aligned_ = true;
         aligned_foot_ = out.foot;
+        align_exit_count_ = 0;
     }
     else if (aligned_)
     {
-        const bool x_retained = err_x >= -align_exit_margin_x_ && err_x <= tol_x_ + align_exit_margin_x_;
-        const bool y_retained = std::abs(err_y) <= tol_y_ + align_exit_margin_y_;
-        const bool yaw_retained = std::abs(in.yaw_err) <= tol_yaw_ + align_exit_margin_yaw_;
-        if (!x_retained || !y_retained || !yaw_retained)
+        if (out.within_exit_tolerance)
+        {
+            align_exit_count_ = 0;
+        }
+        else if (++align_exit_count_ >= align_exit_frames_)
         {
             clear_alignment();
         }

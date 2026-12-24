@@ -39,6 +39,7 @@ struct AlignOutput
     double vyaw{0.0};
     KickFoot foot{KickFoot::NONE}; // 정렬 기준 발
     bool is_aligned{false};
+    bool within_exit_tolerance{false};
 };
 
 struct VisionAlignmentParams
@@ -55,6 +56,7 @@ struct VisionAlignmentParams
     double align_exit_margin_x{0.01};
     double align_exit_margin_y{0.01};
     double align_exit_margin_yaw{0.02};
+    int align_exit_frames{3};
 
     double kp_x{40.0};
     double kp_y{40.0};
@@ -95,6 +97,7 @@ class VisionAlignment
     bool yaw_centered_{false};
     bool aligned_{false};
     KickFoot aligned_foot_{KickFoot::NONE};
+    int align_exit_count_{0};
 
     // 킥 목표 오프셋
     FootOffset left_kick_{0.060, 0.065}; // m
@@ -108,6 +111,7 @@ class VisionAlignment
     double align_exit_margin_x_{0.01};
     double align_exit_margin_y_{0.01};
     double align_exit_margin_yaw_{0.02};
+    int align_exit_frames_{3};
 
     // Proportional
     double kp_x_{40.0};
