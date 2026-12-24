@@ -286,6 +286,8 @@ class TaskFsm
     int lost_count_{0};
     int align_count_{0};
 
+    bool has_nav_target_{false};
+    NavCmdOut last_nav_target_;
     double pass_wait_started_at_{-1.0};
     bool pass_ball_observed_far_{false};
     double last_walk_update_seconds_{0.0};

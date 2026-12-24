@@ -344,6 +344,24 @@ FsmOutput TaskFsm::update(const FsmInput &in)
         break;
     }
 
+    if (out.send_nav)
+    {
+        if (out.nav.enable)
+        {
+            if (std::isfinite(out.nav.x) && std::isfinite(out.nav.y) && std::isfinite(out.nav.theta))
+            {
+                last_nav_target_ = out.nav;
+                has_nav_target_ = true;
+            }
+        }
+        else if (main_state_ == MainState::PLAYING && play_sub_state_ == PlaySubState::ALIGN && has_nav_target_)
+        {
+            out.nav.x = last_nav_target_.x;
+            out.nav.y = last_nav_target_.y;
+            out.nav.theta = last_nav_target_.theta;
+        }
+    }
+
     limit_walk_command(out, in);
     return out;
 }
