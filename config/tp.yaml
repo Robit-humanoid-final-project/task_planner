@@ -62,7 +62,7 @@
     pass_obstacle_clearance: 0.35
     pass_approach_standoff: 0.30
     teammate_data_timeout_seconds: 1.0
-    receive_target_stable_distance: 0.25
+    receive_target_stable_distance: 0.4 # receiver 좌표 좌, 우 변경 히스테리시스
     receive_target_stable_frames: 3
 
     # 보행
