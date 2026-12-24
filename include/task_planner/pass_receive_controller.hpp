@@ -77,6 +77,9 @@ bool valid_shared_ball_position(bool teammate_data_usable, bool teammate_ball_de
 bool ball_approach_target(double ball_x, double ball_y, double robot_x, double robot_y, double standoff,
                           double &target_x, double &target_y, double &heading);
 
+bool heading_to_point(double robot_x, double robot_y, double x, double y, double &heading);
+bool receiver_target_heading(const KickDecision &target, double robot_x, double robot_y, double &heading);
+
 class PassReceiveController
 {
   public:

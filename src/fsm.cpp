@@ -115,21 +115,8 @@ bool receiver_at_target(const FsmInput &in, const KickDecision &decision, float 
         return false;
     }
 
-    double heading = decision.receive_heading;
-    if (decision.pass_landing_valid && std::isfinite(decision.pass_landing_x) &&
-        std::isfinite(decision.pass_landing_y) &&
-        std::hypot(decision.pass_landing_x - decision.receive_x, decision.pass_landing_y - decision.receive_y) > 1e-6)
-    {
-        heading =
-            std::atan2(decision.pass_landing_y - decision.receive_y, decision.pass_landing_x - decision.receive_x);
-    }
-    else if (std::isfinite(decision.kick_origin_x) && std::isfinite(decision.kick_origin_y) &&
-             std::hypot(decision.kick_origin_x - decision.receive_x, decision.kick_origin_y - decision.receive_y) >
-                 1e-6)
-    {
-        heading = std::atan2(decision.kick_origin_y - decision.receive_y, decision.kick_origin_x - decision.receive_x);
-    }
-    if (!std::isfinite(heading))
+    double heading = 0.0;
+    if (!receiver_target_heading(decision, in.teammate_robot_global_x, in.teammate_robot_global_y, heading))
     {
         ready = false;
         return false;

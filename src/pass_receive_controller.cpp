@@ -32,6 +32,41 @@ bool ball_approach_target(double ball_x, double ball_y, double robot_x, double r
     return true;
 }
 
+bool heading_to_point(double robot_x, double robot_y, double x, double y, double &heading)
+{
+    if (!std::isfinite(robot_x) || !std::isfinite(robot_y) || !std::isfinite(x) || !std::isfinite(y))
+    {
+        return false;
+    }
+    const double dx = x - robot_x;
+    const double dy = y - robot_y;
+    if (!std::isfinite(dx) || !std::isfinite(dy) || std::hypot(dx, dy) <= 1e-6)
+    {
+        return false;
+    }
+    heading = std::atan2(dy, dx);
+    return true;
+}
+
+bool receiver_target_heading(const KickDecision &target, double robot_x, double robot_y, double &heading)
+{
+    if (target.pass_landing_valid &&
+        heading_to_point(robot_x, robot_y, target.pass_landing_x, target.pass_landing_y, heading))
+    {
+        return true;
+    }
+    if (heading_to_point(robot_x, robot_y, target.kick_origin_x, target.kick_origin_y, heading))
+    {
+        return true;
+    }
+    if (std::isfinite(target.receive_heading))
+    {
+        heading = target.receive_heading;
+        return true;
+    }
+    return false;
+}
+
 void PassReceiveController::reset()
 {
     timed_out_ = false;
@@ -113,7 +148,6 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
     const bool shared_ball_near =
         shared_ball_observed_ && in.valid_global_robot_pose &&
         std::hypot(shared_ball_x_ - in.robot_global_x, shared_ball_y_ - in.robot_global_y) <= in.nav_pos_tolerance;
-
     if (pass_active && in.valid_ball_position && in.local_ball_detected && (confirmed || within_deadline))
     {
         shared_ball_observed_ = false;
@@ -167,6 +201,8 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
             target.receive_x = in.receive_x;
             target.receive_y = in.receive_y;
             target.receive_heading = in.receive_heading;
+            target.kick_origin_x = in.kick_origin_x;
+            target.kick_origin_y = in.kick_origin_y;
             target.pass_heading = in.pass_heading;
             target.pass_landing_valid = in.pass_landing_valid;
             target.pass_landing_x = in.pass_landing_x;
@@ -191,12 +227,13 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         target_filter_.freeze();
     }
 
-    if (target_filter_.valid() && !(pass_active && in.nav_arrived))
+    if (target_filter_.valid())
     {
         out.navigation_valid = true;
         out.navigation_x = target_filter_.target().receive_x;
         out.navigation_y = target_filter_.target().receive_y;
-        out.navigation_theta = target_filter_.target().receive_heading;
+        receiver_target_heading(target_filter_.target(), in.robot_global_x, in.robot_global_y,
+                                out.navigation_theta);
         return out;
     }
 
