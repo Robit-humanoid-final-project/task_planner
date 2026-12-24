@@ -20,6 +20,7 @@ add_executable(task_planner
   src/task_planner.cpp
   src/fsm.cpp
   src/kick_coordinator.cpp
+  src/receive_target_filter.cpp
   src/vision_alignment.cpp
   src/kick_motion_controller.cpp
   src/ball_search_controller.cpp

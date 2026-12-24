@@ -373,7 +373,10 @@ void choose_locked_kicker(int &locked_kicker_id, const KickCoordinationInput &in
     }
     if (!teammate_available)
     {
-        locked_kicker_id = in.robot_id;
+        if (in.allow_solo_kicker)
+        {
+            locked_kicker_id = in.robot_id;
+        }
         return;
     }
 
@@ -403,13 +406,33 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
     KickDecision out;
     const bool teammate_available = in.teammate_data_fresh && in.teammate_playing;
     const bool local_ball_available = in.ball_detected;
-    const bool teammate_ball_available = teammate_available && in.teammate_ball_detected;
+    const bool teammate_ball_available = in.teammate_data_fresh && in.teammate_ball_detected;
 
+    const int previous_pass_count = last_pass_count_;
     update_locked_kicker(locked_kicker_id_, last_pass_count_, in);
+    if (previous_pass_count >= 0 && in.pass_count < previous_pass_count)
+    {
+        last_decision_ = {};
+        receive_target_filter_.reset();
+    }
 
     if (!local_ball_available && !teammate_ball_available)
     {
+        receive_target_filter_.update({}, in.receive_target_stable_distance, in.receive_target_stable_frames,
+                                      in.robot_x, in.robot_y);
+        if (last_decision_.receive_target_valid && locked_kicker_id_ != 0)
+        {
+            out = last_decision_;
+            out.ball_available = false;
+        }
+        out.kicker_id = locked_kicker_id_;
+        out.is_kicker = out.kicker_id != 0 && in.robot_id == out.kicker_id;
         return out;
+    }
+    if (previous_pass_count >= 0 && previous_pass_count != in.pass_count)
+    {
+        last_decision_ = {};
+        receive_target_filter_.reset();
     }
 
     double estimated_ball_x = 0.0;
@@ -419,7 +442,16 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
 
     out.ball_available = true;
     out.kicker_id = locked_kicker_id_;
-    out.is_kicker = in.robot_id == out.kicker_id;
+    out.is_kicker = out.kicker_id != 0 && in.robot_id == out.kicker_id;
+    if (out.kicker_id == 0)
+    {
+        return out;
+    }
+    if (last_decision_.kicker_id != 0 && last_decision_.kicker_id != out.kicker_id)
+    {
+        last_decision_ = {};
+        receive_target_filter_.reset();
+    }
     if (out.kicker_id == in.robot_id && local_ball_available)
     {
         out.kick_origin_x = in.ball_x;
@@ -482,6 +514,24 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
         {
             out.receive_heading = std::atan2(out.pass_landing_y - out.receive_y, out.pass_landing_x - out.receive_x);
         }
+    }
+    if (out.receive_target_valid)
+    {
+        receive_target_filter_.update(out, in.receive_target_stable_distance, in.receive_target_stable_frames,
+                                      receiver_x, receiver_y);
+        const KickDecision &target = receive_target_filter_.target();
+        out.receive_x = target.receive_x;
+        out.receive_y = target.receive_y;
+        out.receive_heading = target.receive_heading;
+        out.pass_heading = target.pass_heading;
+        out.pass_landing_valid = target.pass_landing_valid;
+        if (out.pass_landing_valid)
+        {
+            out.pass_landing_x = out.kick_origin_x + kick_distance * std::cos(out.pass_heading);
+            out.pass_landing_y = out.kick_origin_y + kick_distance * std::sin(out.pass_heading);
+            out.receive_heading = std::atan2(out.pass_landing_y - out.receive_y, out.pass_landing_x - out.receive_x);
+        }
+        last_decision_ = out;
     }
     return out;
 }

@@ -291,6 +291,7 @@ class TaskFsm
     int lost_count_{0};
     int align_count_{0};
     bool receiver_ready_{false};
+    bool teammate_data_seen_{false};
 
     bool has_nav_target_{false};
     NavCmdOut last_nav_target_;

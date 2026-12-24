@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "task_planner/receive_target_filter.hpp"
+
 namespace task_planner
 {
 
@@ -29,6 +31,7 @@ struct KickCoordinationInput
 
     bool teammate_data_fresh{false};
     bool teammate_playing{false};
+    bool allow_solo_kicker{false};
     int teammate_robot_id{2};
     double teammate_robot_x{0.0};
     double teammate_robot_y{0.0};
@@ -45,31 +48,14 @@ struct KickCoordinationInput
     double receiver_front_offset{0.2};
     double receiver_lane_offset{0.5};
     double receiver_lane_switch_threshold{0.25};
+    double receive_target_stable_distance{0.25};
+    int receive_target_stable_frames{3};
 
     double field_length{9.0};
     double field_width{6.0};
     double obstacle_clearance{0.25};
     double approach_standoff{0.30};
     std::vector<FieldPoint> obstacles;
-};
-
-struct KickDecision
-{
-    bool ball_available{false};
-    int kicker_id{0};
-    bool is_kicker{false};
-    double kick_origin_x{0.0};
-    double kick_origin_y{0.0};
-    double pass_heading{0.0};
-
-    bool pass_landing_valid{false};
-    double pass_landing_x{0.0};
-    double pass_landing_y{0.0};
-
-    bool receive_target_valid{false};
-    double receive_x{0.0};
-    double receive_y{0.0};
-    double receive_heading{0.0};
 };
 
 class KickCoordinator
@@ -79,6 +65,8 @@ class KickCoordinator
     {
         locked_kicker_id_ = 0;
         last_pass_count_ = -1;
+        last_decision_ = {};
+        receive_target_filter_.reset();
     }
 
     KickDecision decide(const KickCoordinationInput &in, double kick_distance);
@@ -86,6 +74,8 @@ class KickCoordinator
   private:
     int locked_kicker_id_{0};
     int last_pass_count_{-1};
+    KickDecision last_decision_;
+    ReceiveTargetFilter receive_target_filter_;
 };
 
 } // namespace task_planner

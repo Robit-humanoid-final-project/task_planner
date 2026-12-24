@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "task_planner/kick_coordinator.hpp"
+
 namespace task_planner
 {
 
@@ -41,23 +43,12 @@ void PassReceiveController::reset()
     shared_ball_x_ = 0.0;
     shared_ball_y_ = 0.0;
 
-    target_frozen_ = false;
-    target_initialized_ = false;
-    target_x_ = 0.0;
-    target_y_ = 0.0;
-    target_theta_ = 0.0;
-
-    candidate_x_ = 0.0;
-    candidate_y_ = 0.0;
-    candidate_theta_ = 0.0;
-    stable_frames_ = 0;
+    target_filter_.reset();
 }
 
 void PassReceiveController::freeze_target()
 {
-    target_frozen_ = false;
-    target_initialized_ = false;
-    stable_frames_ = 0;
+    target_filter_.freeze();
 }
 
 PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
@@ -127,9 +118,7 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
     {
         shared_ball_observed_ = false;
         timed_out_ = false;
-        target_frozen_ = false;
-        target_initialized_ = false;
-        stable_frames_ = 0;
+        target_filter_.reset();
         out.pass_received = true;
         out.pass_confirmed = true;
         return out;
@@ -165,7 +154,7 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
         return out;
     }
 
-    if (in.teammate_is_passing && !target_frozen_ && in.receive_target_valid)
+    if (in.receive_target_valid)
     {
         const bool finite_target =
             std::isfinite(in.receive_x) && std::isfinite(in.receive_y) && std::isfinite(in.receive_heading);
@@ -173,75 +162,41 @@ PassReceiveOutput PassReceiveController::update(const PassReceiveInput &in)
                                   std::abs(in.receive_y) <= in.field_width * 0.5;
         if (inside_field)
         {
-            if (!target_initialized_)
-            {
-                target_x_ = in.receive_x;
-                target_y_ = in.receive_y;
-                target_theta_ = in.receive_heading;
-                candidate_x_ = in.receive_x;
-                candidate_y_ = in.receive_y;
-                candidate_theta_ = in.receive_heading;
-                target_initialized_ = true;
-                stable_frames_ = 0;
-            }
-            else
-            {
-                const double target_dx = in.receive_x - target_x_;
-                const double target_dy = in.receive_y - target_y_;
-                if (std::hypot(target_dx, target_dy) <= in.target_stable_distance)
-                {
-                    stable_frames_ = 0;
-                }
-                else
-                {
-                    const double candidate_dx = in.receive_x - candidate_x_;
-                    const double candidate_dy = in.receive_y - candidate_y_;
-                    if (stable_frames_ == 0 || std::hypot(candidate_dx, candidate_dy) <= in.target_stable_distance)
-                    {
-                        candidate_x_ = in.receive_x;
-                        candidate_y_ = in.receive_y;
-                        candidate_theta_ = in.receive_heading;
-                        stable_frames_++;
-                    }
-                    else
-                    {
-                        candidate_x_ = in.receive_x;
-                        candidate_y_ = in.receive_y;
-                        candidate_theta_ = in.receive_heading;
-                        stable_frames_ = 1;
-                    }
-                    if (stable_frames_ >= in.target_stable_frames)
-                    {
-                        target_x_ = candidate_x_;
-                        target_y_ = candidate_y_;
-                        target_theta_ = candidate_theta_;
-                        stable_frames_ = 0;
-                    }
-                }
-            }
+            KickDecision target;
+            target.receive_target_valid = true;
+            target.receive_x = in.receive_x;
+            target.receive_y = in.receive_y;
+            target.receive_heading = in.receive_heading;
+            target.pass_heading = in.pass_heading;
+            target.pass_landing_valid = in.pass_landing_valid;
+            target.pass_landing_x = in.pass_landing_x;
+            target.pass_landing_y = in.pass_landing_y;
+            target_filter_.update(target, in.target_stable_distance, in.target_stable_frames, in.robot_global_x,
+                                  in.robot_global_y, in.receive_target_stabilized);
         }
         else
         {
-            stable_frames_ = 0;
+            target_filter_.update({}, in.target_stable_distance, in.target_stable_frames, in.robot_global_x,
+                                  in.robot_global_y);
         }
     }
-
-    if (in.teammate_is_passing && in.pass_complete && target_initialized_)
+    else
     {
-        target_frozen_ = true;
+        target_filter_.update({}, in.target_stable_distance, in.target_stable_frames, in.robot_global_x,
+                              in.robot_global_y);
     }
 
-    const bool use_frozen_target = in.teammate_is_passing && target_initialized_;
-    const bool receive_target_valid = use_frozen_target || in.receive_target_valid;
-    const double receive_x = use_frozen_target ? target_x_ : in.receive_x;
-    const double receive_y = use_frozen_target ? target_y_ : in.receive_y;
-    const double receive_theta = use_frozen_target ? target_theta_ : in.receive_heading;
-    if (receive_target_valid && !(pass_active && in.nav_arrived))
+    if (in.teammate_is_passing && in.pass_complete)
+    {
+        target_filter_.freeze();
+    }
+
+    if (target_filter_.valid() && !(pass_active && in.nav_arrived))
     {
         out.navigation_valid = true;
-        out.navigation_x = receive_x;
-        out.navigation_y = receive_y;
-        out.navigation_theta = receive_theta;
+        out.navigation_x = target_filter_.target().receive_x;
+        out.navigation_y = target_filter_.target().receive_y;
+        out.navigation_theta = target_filter_.target().receive_heading;
         return out;
     }
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "task_planner/kick_coordinator.hpp"
+#include "task_planner/receive_target_filter.hpp"
 
 namespace task_planner
 {
@@ -37,9 +37,14 @@ struct PassReceiveInput
 
     int pass_count{0};
     bool receive_target_valid{false};
+    bool receive_target_stabilized{false};
     double receive_x{0.0};
     double receive_y{0.0};
     double receive_heading{0.0};
+    double pass_heading{0.0};
+    bool pass_landing_valid{false};
+    double pass_landing_x{0.0};
+    double pass_landing_y{0.0};
 
     double receive_timeout{5.0};
     double kick_delay_seconds{2.0};
@@ -107,16 +112,7 @@ class PassReceiveController
     double shared_ball_x_{0.0};
     double shared_ball_y_{0.0};
 
-    bool target_frozen_{false};
-    bool target_initialized_{false};
-    double target_x_{0.0};
-    double target_y_{0.0};
-    double target_theta_{0.0};
-
-    double candidate_x_{0.0};
-    double candidate_y_{0.0};
-    double candidate_theta_{0.0};
-    int stable_frames_{0};
+    ReceiveTargetFilter target_filter_;
 };
 
 } // namespace task_planner
