@@ -46,7 +46,7 @@
 
     nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
-    receiver_pos_tolerance: 0.50 # m, receiver 위치 허용 범위
+    receiver_pos_tolerance: 0.75 # m, receiver 위치 허용 범위
     receiver_theta_tolerance: 0.45 # rad, receiver theta 허용 범위
     receiver_ready_hysteresis: 2.0 # tolerance * hysteresis만큼 ready 유지
     ready_nav_pos_tolerance: 0.10 # m, READY 위치 도착 판정 허용 범위
@@ -112,7 +112,7 @@
     vision_tol_yaw: 0.1 # ~= +- 5.7 degree
     vision_align_exit_margin_x: 0.03 # m, align 유지 히스테리시스
     vision_align_exit_margin_y: 0.02
-    vision_align_exit_margin_yaw: 0.03 # rad
+    vision_align_exit_margin_yaw: 0.05 # rad
     vision_align_exit_frames: 4 # 이탈 허용 범위 밖의 연속 프레임 수
 
     vision_kp_x: 40.0
