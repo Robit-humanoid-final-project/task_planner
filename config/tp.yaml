@@ -60,7 +60,7 @@
     ready_target_robot2_theta: 0.0
 
     # vision
-    vision_timeout: 0.12 # vision fresh 판단 기준
+    vision_timeout: 0.25 # vision fresh 판단 기준
     d_enter: 0.45 # ALIGN 진입 기준
     d_exit: 0.60 # 탈출 기준
     min_detect_frames: 3
