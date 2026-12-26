@@ -92,12 +92,20 @@ ros2 bag info ~/colcon_ws/vision_align_bags/vision_align_YYYYMMDD_HHMMSS
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `/vision_packages`, `/vision_feedback`, `/vision_command` | 공 로컬 좌표·신뢰도·상태, 화면 경계 플래그(상/하/좌/우: 1/2/4/8), 비전 모드                    |
 | `/world_model`                                            | 로봇 yaw, 공 검출 여부, 공 전역 좌표                                                           |
+| `/mcl_debug`                                              | Localization의 디버그 메시지 (해당 노드가 발행할 때)                                             |
 | `/gamecontroldata`, `/TeamData`                           | 게임 상태와 플래너 상태. `TeamData.sub_state=2`는 ALIGN. 플래너는 `world_model`을 받은 뒤 발행 |
 | `/nav_command`, `/nav_feedback`                           | 내비게이션 명령 활성 여부와 상태(0 idle, 1 moving, 2 arrived, 3 blocked)                       |
 | `/master2ik`                                              | 플래너와 내비게이션의 공용 보행 명령: `x/y/yaw/flag`, `flag=1` 보행, `0` 정지                  |
 | `/ikend`, `/ikcoordinate`, `/walk_pattern`                | IK 시작/종료(`0`/`1`), 좌표, 보행 패턴. 좌표는 내부 조건을 만족할 때만 발행                    |
-| `/Imu`, `/dynamixel_control`                              | IMU pitch/roll/yaw와 IK의 모터 목표. 모터 목표는 실제 모터 응답이 아님                         |
+| `/Imu`, `/Landing_Time_Control`, `/COM`                   | IMU pitch/roll/yaw, 착지 제어, IK가 계산한 COM                                                |
+| `/dynamixel_control`, `/motor_telemetry`                  | IK의 모터 목표와 하드웨어가 읽은 실제 위치/속도/전류 등 (토픽이 발행되는 경우)                  |
 | `/kick_flag`, `/kick_flag_end`                            | 킥 요청/완료                                                                                   |
+| `/rosout`                                                 | ROS 로그                                                                                      |
+
+ALIGN에서 `flag=0`으로 정지한 뒤에는 `vision_align_walk_resume_frames`(기본 4)만큼
+연속으로 정렬 이탈 허용 범위를 벗어나야 일반 보행을 `flag=1`로 재개한다.
+기존 `vision_align_exit_frames`의 정렬 해제 조건도 함께 적용된다. 허용 범위 안으로
+돌아오면 재개 카운트가 리셋되며, 장애물 회피와 카메라 경계 복구는 즉시 재개한다.
 
 현재 코드에서 주의할 점:
 

@@ -16,15 +16,20 @@ DEFAULT_TOPICS = (
     "/nav_command",
     "/nav_feedback",
     "/master2ik",
+    "/mcl_debug",
     "/gamecontroldata",
     "/TeamData",
     "/Imu",
     "/ikend",
     "/ikcoordinate",
     "/walk_pattern",
+    "/Landing_Time_Control",
+    "/COM",
     "/dynamixel_control",
+    "/motor_telemetry",
     "/kick_flag",
     "/kick_flag_end",
+    "/rosout",
 )
 
 
