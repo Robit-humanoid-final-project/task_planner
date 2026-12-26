@@ -104,7 +104,7 @@
     vision_left_kick_x: 0.060 # m
     vision_left_kick_y: 0.065
     vision_right_kick_x: 0.060
-    vision_right_kick_y: -0.095
+    vision_right_kick_y: -0.075
     vision_foot_switch_hysteresis: 0.04
 
     vision_tol_x: 0.065
