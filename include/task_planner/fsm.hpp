@@ -93,6 +93,7 @@ struct FsmParams
     int min_detect_frames = 3;
     int max_lost_frames = 15;
     int min_align_frames = 5;
+    int align_walk_resume_frames = 4;
 
     double kick_delay_seconds = 2.0;
     double kick_end_timeout_seconds = 5.0;
@@ -287,6 +288,8 @@ class TaskFsm
     void handle_receive(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
 
     void limit_walk_command(FsmOutput &out, const FsmInput &in);
+    void reset_align_walk();
+    void stop_align_walk(FsmOutput &out);
 
     FsmParams params_;
     KickCoordinator kick_coordinator_;
@@ -309,6 +312,8 @@ class TaskFsm
     int detect_count_{0};
     int lost_count_{0};
     int align_count_{0};
+    bool align_walk_stopped_{false};
+    int align_walk_resume_count_{0};
     bool receiver_ready_{false};
     bool teammate_data_seen_{false};
     bool teammate_playing_seen_{false};

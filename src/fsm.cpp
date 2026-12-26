@@ -352,7 +352,7 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.ready_nav_pos_tolerance) || params_.ready_nav_pos_tolerance < 0.0f ||
         !std::isfinite(params_.ready_nav_theta_tolerance) || params_.ready_nav_theta_tolerance < 0.0f ||
         !std::isfinite(params_.receive_target_stable_distance) || params_.receive_target_stable_distance < 0.0 ||
-        params_.receive_target_stable_frames < 1)
+        params_.receive_target_stable_frames < 1 || params_.align_walk_resume_frames < 1)
     {
         throw std::invalid_argument("invalid pass-planning parameters");
     }
@@ -465,6 +465,7 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
 
     main_state_ = next_main;
     align_count_ = 0;
+    reset_align_walk();
     receiver_ready_ = false;
     if (next_main == MainState::INITIAL)
     {
@@ -516,6 +517,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
     if (play_sub_state_ == PlaySubState::ALIGN && next_sub != PlaySubState::ALIGN)
     {
         vision_aligner_.clear_alignment();
+        reset_align_walk();
         has_shoot_heading_ = false;
         shoot_escape_active_ = false;
         has_shoot_escape_heading_ = false;
@@ -544,6 +546,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         out.send_nav = true;
         out.nav.enable = false;
         vision_aligner_.reset();
+        stop_align_walk(out);
         out.send_vision_cmd = true;
         out.vision_mode = 2;
         break;
@@ -723,7 +726,15 @@ bool TaskFsm::handle_camera_edge(const FsmInput &in, FsmOutput &out, const Playi
         const AlignOutput recovery = vision_aligner_.recover_from_camera_edge(camera_edges);
         out.send_nav = true;
         out.nav.enable = false;
-        set_walk_output(out, recovery.vx, recovery.vy, 0.0, 1.0);
+        if (recovery.vx != 0.0 || recovery.vy != 0.0)
+        {
+            reset_align_walk();
+            set_walk_output(out, recovery.vx, recovery.vy, 0.0, 1.0);
+        }
+        else
+        {
+            stop_align_walk(out);
+        }
         return true;
     }
     return false;
@@ -1039,7 +1050,7 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     {
         vision_aligner_.clear_alignment();
         align_count_ = 0;
-        set_walk_output(out, 0.0, 0.0, 0.0);
+        stop_align_walk(out);
         return;
     }
 
@@ -1062,7 +1073,7 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     {
         vision_aligner_.clear_alignment();
         align_count_ = 0;
-        set_walk_output(out, 0.0, 0.0, 0.0);
+        stop_align_walk(out);
         return;
     }
     double ball_x = in.ball_global_x;
@@ -1121,7 +1132,7 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
                 align_count_ = 0;
                 shoot_escape_active_ = false;
                 has_shoot_escape_heading_ = false;
-                set_walk_output(out, 0.0, 0.0, 0.0);
+                stop_align_walk(out);
                 return;
             }
             if (!shoot_escape_active_)
@@ -1144,17 +1155,29 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     if (align_out.obstacle_blocked)
     {
         align_count_ = 0;
-        set_walk_output(out, 0.0, 0.0, 0.0);
+        stop_align_walk(out);
         return;
+    }
+    if (align_walk_stopped_ && !align_out.obstacle_avoidance)
+    {
+        if (align_out.within_exit_tolerance)
+        {
+            align_walk_resume_count_ = 0;
+        }
+        else if (align_walk_resume_count_ < params_.align_walk_resume_frames)
+        {
+            ++align_walk_resume_count_;
+        }
     }
     if (align_out.is_aligned)
     {
+        align_walk_stopped_ = true;
+        set_walk_output(out, 0.0, 0.0, 0.0);
         if (align_out.within_exit_tolerance)
         {
             align_count_++;
         }
         active_kick_foot_ = align_out.foot;
-        set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw);
 
         if (align_out.within_exit_tolerance && align_count_ >= params_.min_align_frames &&
             std::abs(walk_limiter_.last_vx()) <= 1e-6 && std::abs(walk_limiter_.last_vy()) <= 1e-6 &&
@@ -1185,8 +1208,39 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     else
     {
         align_count_ = 0;
-        set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw, 1.0);
+        if (align_out.obstacle_avoidance)
+        {
+            reset_align_walk();
+            set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw, 1.0);
+        }
+        else if (align_walk_stopped_)
+        {
+            if (align_walk_resume_count_ < params_.align_walk_resume_frames)
+            {
+                set_walk_output(out, 0.0, 0.0, 0.0);
+                return;
+            }
+            reset_align_walk();
+            set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw, 1.0);
+        }
+        else
+        {
+            set_walk_output(out, align_out.vx, align_out.vy, align_out.vyaw, 1.0);
+        }
     }
+}
+
+void TaskFsm::reset_align_walk()
+{
+    align_walk_stopped_ = false;
+    align_walk_resume_count_ = 0;
+}
+
+void TaskFsm::stop_align_walk(FsmOutput &out)
+{
+    align_walk_stopped_ = true;
+    align_walk_resume_count_ = 0;
+    set_walk_output(out, 0.0, 0.0, 0.0);
 }
 
 bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot)

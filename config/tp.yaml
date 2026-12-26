@@ -114,6 +114,7 @@
     vision_align_exit_margin_y: 0.02
     vision_align_exit_margin_yaw: 0.05 # rad
     vision_align_exit_frames: 4 # 이탈 허용 범위 밖의 연속 프레임 수
+    vision_align_walk_resume_frames: 5 # ALIGN에서 정지(flag=0) 후 이탈 허용 범위 밖의 연속 프레임 수 (장애물/카메라 복구는 즉시)
 
     vision_kp_x: 40.0
     vision_kp_y: 40.0

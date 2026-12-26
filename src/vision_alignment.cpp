@@ -441,6 +441,7 @@ void VisionAlignment::avoid_obstacles(const AlignInput &in, AlignOutput &out)
         out.obstacle_blocked = close;
         return;
     }
+    out.obstacle_avoidance = true;
     if (close)
     {
         out.vx = 0.0;

@@ -51,6 +51,7 @@ struct AlignOutput
     bool is_aligned{false};
     bool within_exit_tolerance{false};
     bool obstacle_blocked{false};
+    bool obstacle_avoidance{false};
 };
 
 struct ShootTargetParams
