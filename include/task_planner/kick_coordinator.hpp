@@ -33,6 +33,8 @@ struct KickCoordinationInput
     bool teammate_playing{false};
     bool teammate_penalty_recovery{false};
     bool allow_solo_kicker{false};
+    bool robot_pass_alignment_active{false};
+    bool teammate_pass_alignment_active{false};
     int teammate_robot_id{2};
     double teammate_robot_x{0.0};
     double teammate_robot_y{0.0};
@@ -66,6 +68,7 @@ class KickCoordinator
     {
         locked_kicker_id_ = 0;
         last_pass_count_ = -1;
+        receiver_uses_kicker_position_ = false;
         last_decision_ = {};
         receive_target_filter_.reset();
     }
@@ -75,6 +78,7 @@ class KickCoordinator
   private:
     int locked_kicker_id_{0};
     int last_pass_count_{-1};
+    bool receiver_uses_kicker_position_{false};
     KickDecision last_decision_;
     ReceiveTargetFilter receive_target_filter_;
 };

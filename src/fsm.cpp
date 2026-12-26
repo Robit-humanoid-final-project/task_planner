@@ -99,6 +99,12 @@ bool is_play_sub_state(int state, PlaySubState expected)
     return state == static_cast<int>(expected);
 }
 
+bool pass_alignment_active(int state)
+{
+    return is_play_sub_state(state, PlaySubState::ALIGN) || is_play_sub_state(state, PlaySubState::PASS_KICK) ||
+           is_play_sub_state(state, PlaySubState::PASS_WAIT);
+}
+
 bool is_in_kick_motion(PlaySubState state)
 {
     return state == PlaySubState::PASS_KICK || state == PlaySubState::SHOOT_KICK;
@@ -139,7 +145,8 @@ bool receiver_at_target(const FsmInput &in, const KickDecision &decision, float 
 // 컨트롤러 입력 변환
 KickCoordinationInput make_kick_coordination_input(const FsmInput &in, const FsmParams &params,
                                                    bool teammate_data_usable, bool teammate_is_playing,
-                                                   bool teammate_penalty_recovery, int coordinated_pass_count)
+                                                   bool teammate_penalty_recovery, int coordinated_pass_count,
+                                                   bool robot_pass_alignment_active)
 {
     KickCoordinationInput kick_input;
     kick_input.robot_id = in.robot_id;
@@ -153,6 +160,9 @@ KickCoordinationInput make_kick_coordination_input(const FsmInput &in, const Fsm
     kick_input.teammate_data_fresh = teammate_data_usable;
     kick_input.teammate_playing = teammate_is_playing;
     kick_input.teammate_penalty_recovery = teammate_penalty_recovery;
+    kick_input.robot_pass_alignment_active = robot_pass_alignment_active;
+    kick_input.teammate_pass_alignment_active =
+        teammate_is_playing && pass_alignment_active(in.teammate_sub_state);
     kick_input.allow_solo_kicker =
         params.single_robot_mode || teammate_penalty_recovery ||
         (in.robot_id == 2 && in.teammate_robot_id == coordination_leader_robot_id && !teammate_data_usable);
@@ -592,6 +602,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
         pass_count_ = in.teammate_pass_count;
     }
     const int previous_pass_count = pass_count_;
+    const bool previous_alignment_active = pass_alignment_active(static_cast<int>(play_sub_state_));
     const PlayingContext context = make_playing_context(in, out);
     if (!params_.single_robot_mode && !context.backup_coordinator && !context.teammate_is_playing &&
         !context.teammate_penalty_recovery && pass_count_ == 0 && play_sub_state_ == PlaySubState::SEARCH &&
@@ -620,12 +631,15 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     {
         handle_play_sub_state(in, out, context);
     }
-    if (pass_count_ != previous_pass_count && !params_.single_robot_mode &&
+    if ((pass_count_ != previous_pass_count ||
+         previous_alignment_active != pass_alignment_active(static_cast<int>(play_sub_state_))) &&
+        !params_.single_robot_mode &&
         (in.robot_id == coordination_leader_robot_id || context.backup_coordinator))
     {
         const KickCoordinationInput kick_input =
             make_kick_coordination_input(in, params_, context.teammate_data_usable, context.teammate_is_playing,
-                                         context.teammate_penalty_recovery, pass_count_);
+                                         context.teammate_penalty_recovery, pass_count_,
+                                         pass_alignment_active(static_cast<int>(play_sub_state_)));
         set_coordination_output(out, kick_coordinator_.decide(kick_input, params_.pass_kick_distance));
     }
     if (pass_kick_sent_ && (play_sub_state_ == PlaySubState::PASS_KICK || play_sub_state_ == PlaySubState::PASS_WAIT))
@@ -690,7 +704,8 @@ TaskFsm::PlayingContext TaskFsm::make_playing_context(const FsmInput &in, FsmOut
     const int coordinated_pass_count = std::max(pass_count_, context.teammate_data_usable ? in.teammate_pass_count : 0);
     const KickCoordinationInput kick_input =
         make_kick_coordination_input(in, params_, context.teammate_data_usable, context.teammate_is_playing,
-                                     context.teammate_penalty_recovery, coordinated_pass_count);
+                                     context.teammate_penalty_recovery, coordinated_pass_count,
+                                     pass_alignment_active(static_cast<int>(play_sub_state_)));
     if (params_.single_robot_mode || in.robot_id == coordination_leader_robot_id || context.backup_coordinator)
     {
         context.kick_decision = kick_coordinator_.decide(kick_input, params_.pass_kick_distance);

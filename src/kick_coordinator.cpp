@@ -47,6 +47,24 @@ bool safe_pass_lane(const FieldPoint &ball, const FieldPoint &target, const Fiel
            clear_of_obstacles(approach, approach, in);
 }
 
+bool pass_geometry(const FieldPoint &reference, const FieldPoint &ball, double kick_distance, double candidate_heading,
+                   const KickCoordinationInput &in, FieldPoint &landing, FieldPoint &approach, double &pass_heading)
+{
+    landing = {reference.x + kick_distance * std::cos(candidate_heading),
+               reference.y + kick_distance * std::sin(candidate_heading)};
+    const double dx = landing.x - ball.x;
+    const double dy = landing.y - ball.y;
+    const double distance = std::hypot(dx, dy);
+    if (!std::isfinite(distance) || distance <= 1e-6)
+    {
+        return false;
+    }
+    pass_heading = std::atan2(dy, dx);
+    approach = {ball.x - in.approach_standoff * std::cos(pass_heading),
+                ball.y - in.approach_standoff * std::sin(pass_heading)};
+    return safe_pass_lane(ball, landing, approach, in);
+}
+
 bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint &landing, double pass_heading,
                               double current_receiver_x, double current_receiver_y, FieldPoint &receiver_position)
 {
@@ -183,15 +201,15 @@ bool choose_receiver_position(const KickCoordinationInput &in, const FieldPoint 
 }
 
 // 패스 목표 탐색
-bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, double receiver_y, double ball_x,
-                        double ball_y, double kick_distance, double &heading, double &target_x, double &target_y)
+bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, double receiver_y, const FieldPoint &reference,
+                        const FieldPoint &ball, double kick_distance, double &heading, double &target_x,
+                        double &target_y, FieldPoint &landing)
 {
-    if (!std::isfinite(ball_x) || !std::isfinite(ball_y) || !std::isfinite(kick_distance) ||
-        !std::isfinite(in.opponent_goal_x) || !std::isfinite(in.opponent_goal_y) || !std::isfinite(in.field_length) ||
-        !std::isfinite(in.field_width) || !std::isfinite(in.obstacle_clearance) ||
+    if (!std::isfinite(reference.x) || !std::isfinite(reference.y) || !std::isfinite(ball.x) || !std::isfinite(ball.y) ||
+        !std::isfinite(kick_distance) || !std::isfinite(in.opponent_goal_x) || !std::isfinite(in.opponent_goal_y) ||
+        !std::isfinite(in.field_length) || !std::isfinite(in.field_width) || !std::isfinite(in.obstacle_clearance) ||
         !std::isfinite(in.approach_standoff) || !std::isfinite(in.first_pass_goal_clearance) ||
-        !std::isfinite(receiver_x) || !std::isfinite(receiver_y) || !std::isfinite(in.teammate_robot_x) ||
-        !std::isfinite(in.teammate_robot_y) || !std::isfinite(in.receiver_distance) ||
+        !std::isfinite(receiver_x) || !std::isfinite(receiver_y) || !std::isfinite(in.receiver_distance) ||
         !std::isfinite(in.receiver_lane_offset) || in.field_length <= 0.0 || in.field_width <= 0.0 ||
         in.receiver_distance <= 0.0 || in.receiver_lane_offset > in.receiver_distance || in.obstacle_clearance < 0.0 ||
         in.approach_standoff < 0.0 || in.first_pass_goal_clearance < 0.0 || in.receiver_lane_offset < 0.0)
@@ -199,8 +217,8 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
         return false;
     }
 
-    const double goal_dx = in.opponent_goal_x - ball_x;
-    const double goal_dy = in.opponent_goal_y - ball_y;
+    const double goal_dx = in.opponent_goal_x - reference.x;
+    const double goal_dy = in.opponent_goal_y - reference.y;
     const double goal_distance = std::hypot(goal_dx, goal_dy);
     if (goal_distance <= 1e-6 || kick_distance <= 0.0)
     {
@@ -211,7 +229,6 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
     const bool first_pass_receiver_near_goal =
         in.pass_count == 0 &&
         std::hypot(receiver_x - in.opponent_goal_x, receiver_y - in.opponent_goal_y) <= in.first_pass_goal_clearance;
-    const FieldPoint ball{ball_x, ball_y};
     const double radians_per_degree = std::acos(-1.0) / 180.0;
     const auto find_target = [&](bool forward) {
         double best_progress = -1.0;
@@ -221,16 +238,16 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
         for (int offset_degrees = -85; offset_degrees <= 85; offset_degrees += 5)
         {
             const double candidate_heading = base_heading + offset_degrees * radians_per_degree;
-            const FieldPoint approach{ball_x - in.approach_standoff * std::cos(candidate_heading),
-                                      ball_y - in.approach_standoff * std::sin(candidate_heading)};
-            const FieldPoint landing{ball_x + kick_distance * std::cos(candidate_heading),
-                                     ball_y + kick_distance * std::sin(candidate_heading)};
+            FieldPoint candidate_landing;
+            FieldPoint approach;
+            double candidate_pass_heading = 0.0;
             FieldPoint receiver_position;
-            const double forward_progress =
-                (landing.x - ball_x) * (goal_dx / goal_distance) + (landing.y - ball_y) * (goal_dy / goal_distance);
+            const double forward_progress = kick_distance * std::cos(candidate_heading - goal_heading);
             if ((forward ? forward_progress <= 0.0 : forward_progress >= 0.0) ||
-                !safe_pass_lane(ball, landing, approach, in) ||
-                !choose_receiver_position(in, landing, candidate_heading, receiver_x, receiver_y, receiver_position))
+                !pass_geometry(reference, ball, kick_distance, candidate_heading, in, candidate_landing, approach,
+                               candidate_pass_heading) ||
+                !choose_receiver_position(in, candidate_landing, candidate_pass_heading, receiver_x, receiver_y,
+                                          receiver_position))
             {
                 continue;
             }
@@ -244,9 +261,10 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
                 found_target = true;
                 best_progress = progress;
                 best_receiver_distance = receiver_distance;
-                heading = candidate_heading;
+                heading = candidate_pass_heading;
                 target_x = receiver_position.x;
                 target_y = receiver_position.y;
+                landing = candidate_landing;
             }
         }
 
@@ -263,13 +281,13 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
             {
                 const double candidate_heading =
                     goal_heading + side * (half_turn + offset_degrees * radians_per_degree);
-                const FieldPoint approach{ball_x - in.approach_standoff * std::cos(candidate_heading),
-                                          ball_y - in.approach_standoff * std::sin(candidate_heading)};
-                const FieldPoint landing{ball_x + kick_distance * std::cos(candidate_heading),
-                                         ball_y + kick_distance * std::sin(candidate_heading)};
+                FieldPoint candidate_landing;
+                FieldPoint approach;
+                double candidate_pass_heading = 0.0;
                 FieldPoint receiver_position;
-                if (!safe_pass_lane(ball, landing, approach, in) ||
-                    !choose_receiver_position(in, landing, candidate_heading, receiver_x, receiver_y,
+                if (!pass_geometry(reference, ball, kick_distance, candidate_heading, in, candidate_landing, approach,
+                                   candidate_pass_heading) ||
+                    !choose_receiver_position(in, candidate_landing, candidate_pass_heading, receiver_x, receiver_y,
                                               receiver_position))
                 {
                     continue;
@@ -281,9 +299,10 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
                 {
                     found_target = true;
                     best_receiver_distance = receiver_distance;
-                    heading = candidate_heading;
+                    heading = candidate_pass_heading;
                     target_x = receiver_position.x;
                     target_y = receiver_position.y;
+                    landing = candidate_landing;
                 }
             }
         }
@@ -305,15 +324,16 @@ bool choose_pass_target(const KickCoordinationInput &in, double receiver_x, doub
     return find_target(false);
 }
 
-bool valid_goal_pass_configuration(const KickCoordinationInput &in, const KickDecision &decision, double kick_distance)
+bool valid_goal_pass_configuration(const KickCoordinationInput &in, const KickDecision &decision,
+                                   const FieldPoint &reference, double kick_distance)
 {
-    return std::isfinite(decision.kick_origin_x) && std::isfinite(decision.kick_origin_y) &&
-           std::isfinite(kick_distance) && kick_distance > 0.0 && std::isfinite(in.opponent_goal_x) &&
-           std::isfinite(in.opponent_goal_y) && std::isfinite(in.field_length) && std::isfinite(in.field_width) &&
-           in.field_length > 0.0 && in.field_width > 0.0 && std::isfinite(in.obstacle_clearance) &&
-           in.obstacle_clearance >= 0.0 && std::isfinite(in.approach_standoff) && in.approach_standoff >= 0.0 &&
-           std::isfinite(in.receiver_distance) && in.receiver_distance > 0.0 &&
-           std::isfinite(in.receiver_lane_offset) && in.receiver_lane_offset >= 0.0 &&
+    return std::isfinite(reference.x) && std::isfinite(reference.y) && std::isfinite(decision.kick_origin_x) &&
+           std::isfinite(decision.kick_origin_y) && std::isfinite(kick_distance) && kick_distance > 0.0 &&
+           std::isfinite(in.opponent_goal_x) && std::isfinite(in.opponent_goal_y) && std::isfinite(in.field_length) &&
+           std::isfinite(in.field_width) && in.field_length > 0.0 && in.field_width > 0.0 &&
+           std::isfinite(in.obstacle_clearance) && in.obstacle_clearance >= 0.0 &&
+           std::isfinite(in.approach_standoff) && in.approach_standoff >= 0.0 && std::isfinite(in.receiver_distance) &&
+           in.receiver_distance > 0.0 && std::isfinite(in.receiver_lane_offset) && in.receiver_lane_offset >= 0.0 &&
            in.receiver_lane_offset <= in.receiver_distance;
 }
 
@@ -452,6 +472,7 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
     out.is_kicker = out.kicker_id != 0 && in.robot_id == out.kicker_id;
     if (out.kicker_id == 0)
     {
+        receiver_uses_kicker_position_ = false;
         return out;
     }
     if (last_decision_.kicker_id != 0 && last_decision_.kicker_id != out.kicker_id)
@@ -475,47 +496,56 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
         out.kick_origin_y = estimated_ball_y;
     }
 
+    const FieldPoint kicker =
+        out.is_kicker ? FieldPoint{in.robot_x, in.robot_y} : FieldPoint{in.teammate_robot_x, in.teammate_robot_y};
     const double receiver_x = out.is_kicker ? in.teammate_robot_x : in.robot_x;
     const double receiver_y = out.is_kicker ? in.teammate_robot_y : in.robot_y;
+    const FieldPoint ball{out.kick_origin_x, out.kick_origin_y};
+    const bool use_kicker_position = out.is_kicker ? in.robot_pass_alignment_active
+                                                   : in.teammate_pass_alignment_active;
+    if (receiver_uses_kicker_position_ != use_kicker_position)
+    {
+        receiver_uses_kicker_position_ = use_kicker_position;
+        last_decision_ = {};
+        receive_target_filter_.reset();
+    }
+    const FieldPoint reference = use_kicker_position ? kicker : ball;
+    FieldPoint landing;
     if (teammate_available && !in.teammate_penalty_recovery)
     {
-        out.receive_target_valid = choose_pass_target(in, receiver_x, receiver_y, out.kick_origin_x, out.kick_origin_y,
-                                                      kick_distance, out.pass_heading, out.receive_x, out.receive_y);
+        out.receive_target_valid = choose_pass_target(in, receiver_x, receiver_y, reference, ball, kick_distance,
+                                                      out.pass_heading, out.receive_x, out.receive_y, landing);
     }
     const bool first_pass_receiver_near_goal =
         teammate_available && in.pass_count == 0 && std::isfinite(in.first_pass_goal_clearance) &&
         in.first_pass_goal_clearance >= 0.0 && std::isfinite(receiver_x) && std::isfinite(receiver_y) &&
         std::hypot(receiver_x - in.opponent_goal_x, receiver_y - in.opponent_goal_y) <= in.first_pass_goal_clearance;
     if (!out.receive_target_valid && !first_pass_receiver_near_goal && !in.teammate_penalty_recovery &&
-        out.ball_available && valid_goal_pass_configuration(in, out, kick_distance))
+        out.ball_available && valid_goal_pass_configuration(in, out, reference, kick_distance))
     {
-        const double goal_dx = in.opponent_goal_x - out.kick_origin_x;
-        const double goal_dy = in.opponent_goal_y - out.kick_origin_y;
+        const double goal_dx = in.opponent_goal_x - reference.x;
+        const double goal_dy = in.opponent_goal_y - reference.y;
         const double goal_distance = std::hypot(goal_dx, goal_dy);
         if (goal_distance > 1e-6)
         {
             const double heading = std::atan2(goal_dy, goal_dx);
-            const FieldPoint ball{out.kick_origin_x, out.kick_origin_y};
-            const FieldPoint landing{ball.x + kick_distance * std::cos(heading),
-                                     ball.y + kick_distance * std::sin(heading)};
-            const FieldPoint approach{ball.x - in.approach_standoff * std::cos(heading),
-                                      ball.y - in.approach_standoff * std::sin(heading)};
+            FieldPoint approach;
+            double pass_heading = 0.0;
             FieldPoint receiver_position;
-            if (safe_pass_lane(ball, landing, approach, in) &&
-                choose_receiver_position(in, landing, heading, receiver_x, receiver_y, receiver_position))
+            if (pass_geometry(reference, ball, kick_distance, heading, in, landing, approach, pass_heading) &&
+                choose_receiver_position(in, landing, pass_heading, receiver_x, receiver_y, receiver_position))
             {
                 out.receive_target_valid = true;
-                out.pass_heading = heading;
+                out.pass_heading = pass_heading;
                 out.receive_x = receiver_position.x;
                 out.receive_y = receiver_position.y;
             }
         }
     }
-    if (out.receive_target_valid && std::isfinite(out.pass_heading) && std::isfinite(kick_distance) &&
-        kick_distance > 0.0)
+    if (out.receive_target_valid && std::isfinite(out.pass_heading))
     {
-        out.pass_landing_x = out.kick_origin_x + kick_distance * std::cos(out.pass_heading);
-        out.pass_landing_y = out.kick_origin_y + kick_distance * std::sin(out.pass_heading);
+        out.pass_landing_x = landing.x;
+        out.pass_landing_y = landing.y;
         out.pass_landing_valid = std::isfinite(out.pass_landing_x) && std::isfinite(out.pass_landing_y);
         if (out.pass_landing_valid)
         {
@@ -534,8 +564,10 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
         out.pass_landing_valid = target.pass_landing_valid;
         if (out.pass_landing_valid)
         {
-            out.pass_landing_x = out.kick_origin_x + kick_distance * std::cos(out.pass_heading);
-            out.pass_landing_y = out.kick_origin_y + kick_distance * std::sin(out.pass_heading);
+            out.pass_landing_x = target.pass_landing_x;
+            out.pass_landing_y = target.pass_landing_y;
+            out.pass_heading =
+                std::atan2(out.pass_landing_y - out.kick_origin_y, out.pass_landing_x - out.kick_origin_x);
             out.receive_heading = std::atan2(out.pass_landing_y - out.receive_y, out.pass_landing_x - out.receive_x);
         }
         last_decision_ = out;
