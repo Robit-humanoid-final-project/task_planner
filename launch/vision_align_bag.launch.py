@@ -26,6 +26,7 @@ DEFAULT_TOPICS = (
     "/Landing_Time_Control",
     "/COM",
     "/dynamixel_control",
+    "/motor_status",
     "/motor_telemetry",
     "/kick_flag",
     "/kick_flag_end",
