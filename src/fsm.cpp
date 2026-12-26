@@ -427,15 +427,8 @@ FsmOutput TaskFsm::update(const FsmInput &in)
         {
             break;
         }
-        if (in.nav_arrived)
-        {
-            stop_output(out);
-        }
-        else // left 진영 내 지정된 위치로 이동
-        {
-            out.send_nav = true;
-            out.nav = ready_nav_command(params_, in.robot_id);
-        }
+        out.send_nav = true;
+        out.nav = ready_nav_command(params_, in.robot_id);
         break;
 
     case MainState::PLAYING:
@@ -476,6 +469,7 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
     main_state_ = next_main;
     align_count_ = 0;
     reset_align_walk();
+    shared_ball_search_active_ = false;
     receiver_ready_ = false;
     if (next_main == MainState::INITIAL)
     {
@@ -524,6 +518,10 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
 
 void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out)
 {
+    if (next_sub != PlaySubState::SEARCH && next_sub != PlaySubState::APPROACH)
+    {
+        shared_ball_search_active_ = false;
+    }
     if (play_sub_state_ == PlaySubState::ALIGN && next_sub != PlaySubState::ALIGN)
     {
         vision_aligner_.clear_alignment();
@@ -954,8 +952,18 @@ void TaskFsm::set_approach_command(FsmOutput &out, const KickDecision &kick_deci
 bool TaskFsm::approach_shared_ball(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
 {
     if (!context.teammate_ball_far_from_kicker || in.teammate_pass_count == 0 || in.teammate_pass_count < pass_count_ ||
-        in.ball_rel_detected || !context.valid_global_robot_pose)
+        in.ball_rel_detected)
     {
+        shared_ball_search_active_ = false;
+        return false;
+    }
+    if (!context.valid_global_robot_pose)
+    {
+        if (shared_ball_search_active_)
+        {
+            search_for_ball(in, out);
+            return true;
+        }
         return false;
     }
     double x = 0.0;
@@ -963,20 +971,26 @@ bool TaskFsm::approach_shared_ball(const FsmInput &in, FsmOutput &out, const Pla
     double heading = 0.0;
     const double distance =
         std::hypot(in.teammate_ball_global_x - in.robot_global_x, in.teammate_ball_global_y - in.robot_global_y);
-    if (in.nav_arrived && distance <= params_.receiver_pos_tolerance)
+    if (distance <= params_.receiver_pos_tolerance &&
+        (shared_ball_search_active_ || in.nav_arrived || distance <= 1e-6))
     {
+        shared_ball_search_active_ = true;
         search_for_ball(in, out);
-    }
-    else if (ball_approach_target(in.teammate_ball_global_x, in.teammate_ball_global_y, in.robot_global_x,
-                                  in.robot_global_y, 0.0, x, y, heading))
-    {
-        set_navigation_output(out, params_, x, y, heading);
-        out.nav.pos_tol = params_.receiver_pos_tolerance;
-        out.nav.theta_tol = params_.receiver_theta_tolerance;
     }
     else
     {
-        search_for_ball(in, out);
+        shared_ball_search_active_ = false;
+        if (ball_approach_target(in.teammate_ball_global_x, in.teammate_ball_global_y, in.robot_global_x,
+                                 in.robot_global_y, 0.0, x, y, heading))
+        {
+            set_navigation_output(out, params_, x, y, heading);
+            out.nav.pos_tol = params_.receiver_pos_tolerance;
+            out.nav.theta_tol = params_.receiver_theta_tolerance;
+        }
+        else
+        {
+            search_for_ball(in, out);
+        }
     }
     return true;
 }

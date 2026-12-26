@@ -314,6 +314,7 @@ class TaskFsm
     int align_count_{0};
     bool align_walk_stopped_{false};
     int align_walk_resume_count_{0};
+    bool shared_ball_search_active_{false};
     bool receiver_ready_{false};
     bool teammate_data_seen_{false};
     bool teammate_playing_seen_{false};
