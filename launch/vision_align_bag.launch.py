@@ -28,6 +28,8 @@ DEFAULT_TOPICS = (
     "/dynamixel_control",
     "/motor_status",
     "/motor_telemetry",
+    "/ik_motor_diagnostic",
+    "/dynamixel_hardware_diagnostic",
     "/kick_flag",
     "/kick_flag_end",
     "/rosout",
