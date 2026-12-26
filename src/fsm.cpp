@@ -110,6 +110,28 @@ bool is_in_kick_motion(PlaySubState state)
     return state == PlaySubState::PASS_KICK || state == PlaySubState::SHOOT_KICK;
 }
 
+bool ball_camera_edge_visible(const FsmInput &in)
+{
+    const auto &edges = in.ball_camera_edges;
+    return in.is_vision_fresh && (edges.top || edges.bottom || edges.left || edges.right);
+}
+
+double pass_kick_edge_yaw(const FsmInput &in, double max_yaw)
+{
+    const auto &edges = in.ball_camera_edges;
+    if (edges.left != edges.right)
+    {
+        return edges.left ? max_yaw : -max_yaw;
+    }
+    // 상/하단만 걸린 경우 좌우 오차가 있을 때만 yaw로 복구할 수 있다.
+    if ((edges.top || edges.bottom) && in.ball_rel_detected && std::isfinite(in.ball_rel_y) &&
+        std::abs(in.ball_rel_y) > 1e-6)
+    {
+        return std::copysign(max_yaw, in.ball_rel_y);
+    }
+    return 0.0;
+}
+
 bool receiver_at_target(const FsmInput &in, const KickDecision &decision, float position_tolerance,
                         float theta_tolerance, float hysteresis, bool &ready)
 {
@@ -481,6 +503,7 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
     pass_kick_started_at_ = -1.0;
     pass_kick_sent_ = false;
     pass_kick_confirmed_ = false;
+    pass_kick_vision_raised_ = false;
     pass_receiver_.reset();
 
     switch (main_state_)
@@ -521,6 +544,10 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
     if (next_sub != PlaySubState::SEARCH && next_sub != PlaySubState::APPROACH)
     {
         shared_ball_search_active_ = false;
+    }
+    if (next_sub != PlaySubState::PASS_KICK && next_sub != PlaySubState::PASS_WAIT)
+    {
+        pass_kick_vision_raised_ = false;
     }
     if (play_sub_state_ == PlaySubState::ALIGN && next_sub != PlaySubState::ALIGN)
     {
@@ -564,6 +591,7 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         pass_kick_started_at_ = -1.0;
         pass_kick_sent_ = false;
         pass_kick_confirmed_ = false;
+        pass_kick_vision_raised_ = false;
         receiver_ready_ = false;
         kick_motion_.reset(in.now_seconds);
         break;
@@ -730,9 +758,7 @@ TaskFsm::PlayingContext TaskFsm::make_playing_context(const FsmInput &in, FsmOut
 bool TaskFsm::handle_camera_edge(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
 {
     const auto &camera_edges = in.ball_camera_edges;
-    const bool camera_edge_visible =
-        in.is_vision_fresh && (camera_edges.top || camera_edges.bottom || camera_edges.left || camera_edges.right);
-    if (camera_edge_visible && play_sub_state_ == PlaySubState::ALIGN && context.kick_decision.is_kicker)
+    if (ball_camera_edge_visible(in) && play_sub_state_ == PlaySubState::ALIGN && context.kick_decision.is_kicker)
     {
         vision_aligner_.clear_alignment();
         align_count_ = 0;
@@ -843,6 +869,7 @@ bool TaskFsm::handle_play_transitions(const FsmInput &in, FsmOutput &out, const 
 
 void TaskFsm::handle_pass_wait(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
 {
+    stop_output(out);
     if (context.backup_coordinator)
     {
         if (!context.teammate_penalty_recovery && is_main_state(in.teammate_main_state, MainState::INITIAL))
@@ -860,6 +887,7 @@ void TaskFsm::handle_pass_wait(const FsmInput &in, FsmOutput &out, const Playing
         pass_kick_confirmed_ = true;
     }
     if (!pass_kick_confirmed_ && pass_kick_sent_ && context.local_ball_far_from_kicker &&
+        !ball_camera_edge_visible(in) &&
         in.now_seconds - pass_kick_started_at_ < params_.pass_receive_timeout)
     {
         pass_count_ = std::max(pass_count_, context.teammate_data_usable ? in.teammate_pass_count : 0) + 1;
@@ -874,6 +902,14 @@ void TaskFsm::handle_pass_wait(const FsmInput &in, FsmOutput &out, const Playing
         pass_count_ = 0;
         pass_kick_sent_ = false;
         change_play_sub_state(PlaySubState::SEARCH, in, out);
+    }
+    else if (pass_kick_vision_raised_ && ball_camera_edge_visible(in))
+    {
+        const double yaw = pass_kick_edge_yaw(in, params_.vision_alignment.max_vyaw);
+        if (yaw != 0.0)
+        {
+            set_walk_output(out, 0.0, 0.0, yaw, 1.0);
+        }
     }
 }
 
@@ -1285,6 +1321,10 @@ bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_sho
     out.kick_end_timed_out = motion.end_timed_out;
     if (motion.raise_vision)
     {
+        if (!is_shoot)
+        {
+            pass_kick_vision_raised_ = true;
+        }
         out.send_vision_cmd = true;
         out.vision_mode = 1;
     }
@@ -1306,7 +1346,7 @@ void TaskFsm::handle_pass_kick(const FsmInput &in, FsmOutput &out, const Playing
             pass_count_ = in.teammate_pass_count;
             pass_kick_confirmed_ = true;
         }
-        else if (context.local_ball_far_from_kicker &&
+        else if (context.local_ball_far_from_kicker && !ball_camera_edge_visible(in) &&
                  in.now_seconds - pass_kick_started_at_ < params_.pass_receive_timeout)
         {
             pass_count_ = std::max(pass_count_, context.teammate_data_usable ? in.teammate_pass_count : 0) + 1;
@@ -1326,6 +1366,14 @@ void TaskFsm::handle_pass_kick(const FsmInput &in, FsmOutput &out, const Playing
             change_play_sub_state(PlaySubState::SEARCH, in, out);
             out.send_walk = false;
             handle_search(in, out, context);
+        }
+    }
+    if (play_sub_state_ == PlaySubState::PASS_KICK && pass_kick_vision_raised_ && ball_camera_edge_visible(in))
+    {
+        const double yaw = pass_kick_edge_yaw(in, params_.vision_alignment.max_vyaw);
+        if (yaw != 0.0)
+        {
+            set_walk_output(out, 0.0, 0.0, yaw, 1.0);
         }
     }
 }

@@ -333,6 +333,7 @@ class TaskFsm
     double pass_kick_started_at_{-1.0};
     bool pass_kick_sent_{false};
     bool pass_kick_confirmed_{false};
+    bool pass_kick_vision_raised_{false};
     double last_walk_update_seconds_{0.0};
     bool has_last_walk_update_{false};
 };
