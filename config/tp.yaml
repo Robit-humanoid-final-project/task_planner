@@ -86,7 +86,7 @@
 
     # kick
     kick_entry_yaw_tolerance: 0.0000 # 킥 진입 시 마지막 제한된 yaw 명령의 절댓값 허용치, 0.0052
-    kick_delay_seconds: 2.0 # kick 발행 전, 후 대기 시간(넘어짐 방지)
+    kick_delay_seconds: 2.5 # kick 발행 전, 후 대기 시간(넘어짐 방지)
     kick_end_timeout_seconds: 5.0
     left_motion_kick_number: 6
     right_motion_kick_number: 3
