@@ -40,7 +40,6 @@
     shoot_escape_distance: 1.4 # m, 장애물로 슛이 막히면 공을 걷어낼 예상 거리
     shoot_escape_field_margin: 0.30 # m, 걷어낸 공이 필드 경계에서 떨어질 최소 거리
     shoot_escape_robot_standoff: 0.30 # m, 걷어내기 정렬 시 공 뒤 로봇 위치의 필드 경계 검사
-    shoot_escape_repeat_distance: 0.0 # m, 이전 탈출 킥 위치에서 공이 이 거리 이상 이동해야 다시 탈출 킥 허용
 
     nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위

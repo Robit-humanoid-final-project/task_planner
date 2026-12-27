@@ -92,7 +92,6 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.shoot_escape_distance = declare_parameter<double>("shoot_escape_distance", 1.0);
     fsm_params.shoot_escape_field_margin = declare_parameter<double>("shoot_escape_field_margin", 0.35);
     fsm_params.shoot_escape_robot_standoff = declare_parameter<double>("shoot_escape_robot_standoff", 0.30);
-    fsm_params.shoot_escape_repeat_distance = declare_parameter<double>("shoot_escape_repeat_distance", 0.20);
     fsm_params.field_length = declare_parameter<double>("field_length", 9.0);
     fsm_params.field_width = declare_parameter<double>("field_width", 6.0);
     fsm_params.pass_obstacle_clearance = declare_parameter<double>("pass_obstacle_clearance", 0.35);

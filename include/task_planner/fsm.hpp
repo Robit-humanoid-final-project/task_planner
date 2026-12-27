@@ -69,7 +69,6 @@ struct FsmParams
     double shoot_escape_distance = 1.0;
     double shoot_escape_field_margin = 0.35;
     double shoot_escape_robot_standoff = 0.30;
-    double shoot_escape_repeat_distance = 0.20;
     double field_length = 9.0;
     double field_width = 6.0;
 
@@ -332,9 +331,6 @@ class TaskFsm
     bool shoot_escape_active_{false};
     bool has_shoot_escape_heading_{false};
     double shoot_escape_heading_{0.0};
-    bool has_escape_kick_{false};
-    double escape_kick_ball_x_{0.0};
-    double escape_kick_ball_y_{0.0};
 
     bool has_nav_target_{false};
     NavCmdOut last_nav_target_;
