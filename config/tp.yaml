@@ -41,7 +41,7 @@
     shoot_escape_field_margin: 0.30 # m, 걷어낸 공이 필드 경계에서 떨어질 최소 거리
     shoot_escape_robot_standoff: 0.30 # m, 걷어내기 정렬 시 공 뒤 로봇 위치의 필드 경계 검사
 
-    nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
+    nav_pos_tolerance: 0.13 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
     receiver_pos_tolerance: 0.75 # m, receiver 위치 허용 범위
     receiver_theta_tolerance: 0.45 # rad, receiver theta 허용 범위
@@ -71,7 +71,7 @@
     pass_receive_timeout: 10.0 # sec, 킥 명령 이후 kicker 공 0.7m 이탈 또는 receiver 비전 탐지 확인 제한
     first_pass_goal_clearance: 1.4
     pass_obstacle_clearance: 0.35
-    pass_approach_standoff: 0.30
+    pass_approach_standoff: 0.25
     teammate_data_timeout_seconds: 1.0
     receive_target_stable_distance: 0.5 # m
     receive_target_stable_frames: 3 # 변경 후보가 연속으로 유지되어야 하는 프레임 수
