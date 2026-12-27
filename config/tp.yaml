@@ -102,9 +102,9 @@
 
     # 비전 정렬
     vision_left_kick_x: 0.060 # m
-    vision_left_kick_y: 0.060
+    vision_left_kick_y: 0.050
     vision_right_kick_x: 0.060
-    vision_right_kick_y: -0.060
+    vision_right_kick_y: -0.050
     vision_foot_switch_hysteresis: 0.04
 
     vision_tol_x: 0.055
