@@ -506,8 +506,6 @@ KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kic
     if (receiver_uses_kicker_position_ != use_kicker_position)
     {
         receiver_uses_kicker_position_ = use_kicker_position;
-        last_decision_ = {};
-        receive_target_filter_.reset();
     }
     const FieldPoint reference = use_kicker_position ? kicker : ball;
     FieldPoint landing;

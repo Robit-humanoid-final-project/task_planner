@@ -73,7 +73,7 @@
     pass_obstacle_clearance: 0.35
     pass_approach_standoff: 0.30
     teammate_data_timeout_seconds: 1.0
-    receive_target_stable_distance: 0.3 # m
+    receive_target_stable_distance: 0.5 # m
     receive_target_stable_frames: 3 # 변경 후보가 연속으로 유지되어야 하는 프레임 수
 
     # 보행

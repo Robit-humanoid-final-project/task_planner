@@ -57,6 +57,19 @@ bool ReceiveTargetFilter::update(const KickDecision &decision, double stable_dis
         candidate_ = decision;
         return true;
     }
+    const double target_distance =
+        std::hypot(decision.receive_x - target_.receive_x, decision.receive_y - target_.receive_y);
+    if (stable_distance > 0.0 && target_distance <= stable_distance)
+    {
+        const double target_x = target_.receive_x;
+        const double target_y = target_.receive_y;
+        target_ = decision;
+        target_.receive_x = target_x;
+        target_.receive_y = target_y;
+        candidate_ = target_;
+        stable_frames_ = 0;
+        return true;
+    }
     if (already_stabilized)
     {
         target_ = decision;
