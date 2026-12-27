@@ -282,6 +282,7 @@ class TaskFsm
     void handle_play_sub_state(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     void handle_pass_wait(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
     bool handle_support(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
+    bool teammate_pass_count_stale(const FsmInput &in) const;
 
     void set_approach_command(FsmOutput &out, const KickDecision &kick_decision);
     bool approach_shared_ball(const FsmInput &in, FsmOutput &out, const PlayingContext &context);
@@ -314,6 +315,9 @@ class TaskFsm
     int previous_penalty_{0};
 
     int pass_count_{0};
+    // A teammate can still report the pre-penalty count after local recovery.
+    bool teammate_pass_reset_pending_{false};
+    int teammate_pass_reset_count_{0};
     KickFoot active_kick_foot_{KickFoot::RIGHT};
 
     int detect_count_{0};

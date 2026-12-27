@@ -409,13 +409,23 @@ FsmOutput TaskFsm::update(const FsmInput &in)
     }
 
     current_penalty_ = in.gc_penalty;
+    if (main_state_ == MainState::SET && current_penalty_ == 1)
+    {
+        const int observed_pass_count = in.teammate_data_fresh ? in.teammate_pass_count : 0;
+        const int latest_pass_count = std::max(pass_count_, observed_pass_count);
+        if (latest_pass_count > 0)
+        {
+            teammate_pass_reset_pending_ = true;
+            teammate_pass_reset_count_ = std::max(teammate_pass_reset_count_, latest_pass_count);
+        }
+        pass_count_ = 0;
+    }
     if (main_state_ == MainState::SET && has_game_started_ && current_penalty_ != previous_penalty_)
     {
         switch (current_penalty_)
         {
         case 1:
             out.entered_penalty_obstacle = true;
-            pass_count_ = 0;
             break;
         case 2:
             out.entered_penalty_out = true;
@@ -498,6 +508,8 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
     if (next_main == MainState::INITIAL)
     {
         kick_coordinator_.reset();
+        teammate_pass_reset_pending_ = false;
+        teammate_pass_reset_count_ = 0;
         has_shoot_escape_heading_ = false;
         shoot_escape_active_ = false;
     }
@@ -621,15 +633,27 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
 }
 
 // PLAYING 처리 흐름
+bool TaskFsm::teammate_pass_count_stale(const FsmInput &in) const
+{
+    return teammate_pass_reset_pending_ && in.teammate_data_fresh && in.teammate_pass_count > 0 &&
+           in.teammate_pass_count <= teammate_pass_reset_count_;
+}
+
 void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 {
     const bool teammate_is_playing = !params_.single_robot_mode && in.teammate_data_fresh &&
                                      is_main_state(in.teammate_main_state, MainState::PLAYING);
+    if (teammate_pass_reset_pending_ && in.teammate_data_fresh &&
+        (in.teammate_pass_count == 0 || in.teammate_pass_count > teammate_pass_reset_count_))
+    {
+        teammate_pass_reset_pending_ = false;
+        teammate_pass_reset_count_ = 0;
+    }
     if (teammate_is_playing &&
         (is_teammate_passing(true, in.teammate_sub_state) ||
          is_play_sub_state(in.teammate_sub_state, PlaySubState::SUPPORT)) &&
-        in.teammate_pass_count > pass_count_ && play_sub_state_ != PlaySubState::PASS_KICK &&
-        play_sub_state_ != PlaySubState::PASS_WAIT)
+        !teammate_pass_count_stale(in) && in.teammate_pass_count > pass_count_ &&
+        play_sub_state_ != PlaySubState::PASS_KICK && play_sub_state_ != PlaySubState::PASS_WAIT)
     {
         pass_count_ = in.teammate_pass_count;
     }
@@ -717,7 +741,8 @@ TaskFsm::PlayingContext TaskFsm::make_playing_context(const FsmInput &in, FsmOut
         }
     }
     context.teammate_penalty_recovery = teammate_penalty_recovery_;
-    context.teammate_is_passing = is_teammate_passing(context.teammate_is_playing, in.teammate_sub_state);
+    context.teammate_is_passing =
+        is_teammate_passing(context.teammate_is_playing, in.teammate_sub_state) && !teammate_pass_count_stale(in);
     context.teammate_ball_far_from_kicker = valid_shared_ball_position(
         context.teammate_data_usable, in.teammate_ball_detected, in.teammate_ball_global_x, in.teammate_ball_global_y,
         in.teammate_robot_global_x, in.teammate_robot_global_y, params_.field_length, params_.field_width);
@@ -731,7 +756,9 @@ TaskFsm::PlayingContext TaskFsm::make_playing_context(const FsmInput &in, FsmOut
         !params_.single_robot_mode && in.robot_id == 2 && in.teammate_robot_id == coordination_leader_robot_id &&
         (context.teammate_penalty_recovery || (teammate_data_seen_ && !context.teammate_data_usable));
 
-    const int coordinated_pass_count = std::max(pass_count_, context.teammate_data_usable ? in.teammate_pass_count : 0);
+    const int coordinated_pass_count =
+        std::max(pass_count_, context.teammate_data_usable && !teammate_pass_count_stale(in) ? in.teammate_pass_count
+                                                                                             : 0);
     const KickCoordinationInput kick_input = make_kick_coordination_input(
         in, params_, context.teammate_data_usable, context.teammate_is_playing, context.teammate_penalty_recovery,
         coordinated_pass_count, pass_alignment_active(static_cast<int>(play_sub_state_)));
@@ -1403,15 +1430,19 @@ void TaskFsm::handle_shoot_kick(const FsmInput &in, FsmOutput &out, const Playin
 void TaskFsm::handle_receive(const FsmInput &in, FsmOutput &out, const PlayingContext &context)
 {
     const bool pass_complete =
-        context.teammate_is_playing && is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT);
-    const PassReceiveInput receive_in = make_pass_receive_input(
+        context.teammate_is_passing && is_play_sub_state(in.teammate_sub_state, PlaySubState::PASS_WAIT);
+    PassReceiveInput receive_in = make_pass_receive_input(
         in, params_, context.kick_decision, context.teammate_is_passing, pass_complete,
         context.valid_local_ball_position, context.valid_global_robot_pose, context.teammate_data_usable, pass_count_);
+    if (teammate_pass_count_stale(in))
+    {
+        receive_in.teammate_pass_count = 0;
+    }
     const PassReceiveOutput receive_out = pass_receiver_.update(receive_in);
 
     if (receive_out.pass_confirmed && pass_count_ == 0)
     {
-        pass_count_ = std::max(1, in.teammate_pass_count);
+        pass_count_ = std::max(1, receive_in.teammate_pass_count);
     }
     if (receive_out.pass_received)
     {
