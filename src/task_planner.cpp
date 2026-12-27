@@ -189,6 +189,15 @@ void TaskPlanner::control_data_callback(const controlData::SharedPtr msg)
 void TaskPlanner::navigation_feedback_callback(const navFeedback::SharedPtr msg)
 {
     input_.nav_arrived = msg->status == 2 ? 1 : 0;
+    input_.nav_obstacles.clear();
+    input_.nav_obstacles.reserve(msg->obstacles.size());
+    for (const auto &obstacle : msg->obstacles)
+    {
+        if (std::isfinite(obstacle.x) && std::isfinite(obstacle.y))
+        {
+            input_.nav_obstacles.push_back(FieldPoint{obstacle.x, obstacle.y});
+        }
+    }
 }
 void TaskPlanner::navigation_walk_callback(const M2Ik::SharedPtr msg, const rclcpp::MessageInfo &message_info)
 {

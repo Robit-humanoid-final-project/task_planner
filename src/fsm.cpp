@@ -35,6 +35,13 @@ std::vector<AlignObstacle> vision_obstacles_in_field(const FsmInput &in)
 std::vector<FieldPoint> coordination_obstacles(const FsmInput &in)
 {
     std::vector<FieldPoint> obstacles = in.obstacles;
+    for (const auto &obstacle : in.nav_obstacles)
+    {
+        if (std::isfinite(obstacle.x) && std::isfinite(obstacle.y))
+        {
+            obstacles.push_back({obstacle.x, obstacle.y});
+        }
+    }
     for (const auto &obstacle : vision_obstacles_in_field(in))
     {
         obstacles.push_back({obstacle.x, obstacle.y});
@@ -1157,6 +1164,21 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     {
         align_in.obstacles = in.vision_obstacles;
     }
+    if (std::isfinite(in.robot_global_x) && std::isfinite(in.robot_global_y) &&
+        std::isfinite(in.robot_global_theta))
+    {
+        const double c = std::cos(in.robot_global_theta);
+        const double s = std::sin(in.robot_global_theta);
+        for (const auto &obstacle : in.nav_obstacles)
+        {
+            if (std::isfinite(obstacle.x) && std::isfinite(obstacle.y))
+            {
+                const double dx = obstacle.x - in.robot_global_x;
+                const double dy = obstacle.y - in.robot_global_y;
+                align_in.obstacles.push_back({c * dx + s * dy, -s * dx + c * dy});
+            }
+        }
+    }
     const KickDecision &kick_decision = context.kick_decision;
     const bool shooting = pass_count_ > 0 || params_.single_robot_mode || context.teammate_penalty_recovery;
     if (!shooting && shoot_escape_active_)
@@ -1179,6 +1201,10 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     {
         std::vector<AlignObstacle> obstacles = vision_obstacles_in_field(in);
         for (const auto &obstacle : in.obstacles)
+        {
+            obstacles.push_back({obstacle.x, obstacle.y});
+        }
+        for (const auto &obstacle : in.nav_obstacles)
         {
             obstacles.push_back({obstacle.x, obstacle.y});
         }

@@ -152,6 +152,7 @@ struct FsmInput
     float ball_global_x = 0.0f;
     float ball_global_y = 0.0f;
     std::vector<FieldPoint> obstacles;
+    std::vector<FieldPoint> nav_obstacles;
 
     bool teammate_data_fresh = false;
     int teammate_robot_id = 2;
