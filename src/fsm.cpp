@@ -1328,6 +1328,10 @@ void TaskFsm::stop_align_walk(FsmOutput &out)
 
 bool TaskFsm::set_align_entry_walk(FsmOutput &out, const FsmInput &in)
 {
+    if (main_state_ != MainState::PLAYING)
+    {
+        return false;
+    }
     const double age = in.now_seconds - in.navigation_walk_seconds;
     if (!std::isfinite(age) || in.navigation_walk_seconds < 0.0 || age < 0.0 ||
         age > params_.align_carry_seconds || params_.align_carry_seconds == 0.0 ||

@@ -476,7 +476,14 @@ void TaskPlanner::publish_fsm_output(const FsmOutput &out)
     {
         const bool active = out.nav.enable && fsm_.main_state() == MainState::PLAYING &&
                             fsm_.play_sub_state() == PlaySubState::APPROACH;
-        if (active && !navigation_walk_active_)
+        if (!active)
+        {
+            input_.navigation_walk_x = 0.0;
+            input_.navigation_walk_y = 0.0;
+            input_.navigation_walk_yaw = 0.0;
+            input_.navigation_walk_seconds = -1.0;
+        }
+        else if (!navigation_walk_active_)
         {
             input_.navigation_walk_seconds = -1.0;
         }
