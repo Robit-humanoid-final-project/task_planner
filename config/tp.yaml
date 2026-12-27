@@ -112,6 +112,7 @@
     vision_align_exit_margin_yaw: 0.05 # rad
     vision_align_exit_frames: 4 # 이탈 허용 범위 밖의 연속 프레임 수
     vision_align_walk_resume_frames: 5 # ALIGN에서 정지(flag=0) 후 이탈 허용 범위 밖의 연속 프레임 수 (장애물/카메라 복구는 즉시)
+    vision_align_translation_yaw_limit: 1.0 # 실제 가속도 제한 후 yaw 절댓값이 이 값 이하일 때 x/y 정렬 이동 허용 (장애물 회피 제외)
     vision_align_carry_seconds: 0.4 # sec
     vision_align_carry_scale: 0.75 # *0 = 0
     vision_align_carry_max_speed: 15.0 # ALIGN 진입 시 navi 명령값 최대 크기

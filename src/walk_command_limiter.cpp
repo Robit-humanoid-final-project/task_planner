@@ -13,9 +13,25 @@ WalkCommandLimiter::WalkCommandLimiter(double max_translation_change_per_second,
 
 void WalkCommandLimiter::reset()
 {
+    stop_translation();
+    last_vyaw_ = 0.0;
+}
+
+void WalkCommandLimiter::stop_translation()
+{
     last_vx_ = 0.0;
     last_vy_ = 0.0;
-    last_vyaw_ = 0.0;
+}
+
+double WalkCommandLimiter::preview_yaw(double vyaw, double elapsed_seconds) const
+{
+    const double delta_vyaw = vyaw - last_vyaw_;
+    const double max_yaw_change = max_yaw_change_per_second_ * elapsed_seconds;
+    if (std::abs(delta_vyaw) > max_yaw_change)
+    {
+        return last_vyaw_ + std::copysign(max_yaw_change, delta_vyaw);
+    }
+    return vyaw;
 }
 
 LimitedWalkCommand WalkCommandLimiter::limit(double vx, double vy, double vyaw, double elapsed_seconds)
@@ -32,13 +48,7 @@ LimitedWalkCommand WalkCommandLimiter::limit(double vx, double vy, double vyaw, 
         out.vy = last_vy_ + delta_vy * scale;
     }
 
-    const double delta_vyaw = out.vyaw - last_vyaw_;
-    const double max_yaw_change = max_yaw_change_per_second_ * elapsed_seconds;
-    if (std::abs(delta_vyaw) > max_yaw_change)
-    {
-        out.vyaw = last_vyaw_ + std::copysign(max_yaw_change, delta_vyaw);
-    }
-
+    out.vyaw = preview_yaw(out.vyaw, elapsed_seconds);
     last_vx_ = out.vx;
     last_vy_ = out.vy;
     last_vyaw_ = out.vyaw;

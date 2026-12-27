@@ -390,6 +390,7 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.ready_nav_theta_tolerance) || params_.ready_nav_theta_tolerance < 0.0f ||
         !std::isfinite(params_.receive_target_stable_distance) || params_.receive_target_stable_distance < 0.0 ||
         params_.receive_target_stable_frames < 1 || params_.align_walk_resume_frames < 1 ||
+        !std::isfinite(params_.align_translation_yaw_limit) || params_.align_translation_yaw_limit < 0.0 ||
         !std::isfinite(params_.align_carry_seconds) || params_.align_carry_seconds < 0.0 ||
         !std::isfinite(params_.align_carry_scale) || params_.align_carry_scale < 0.0 ||
         params_.align_carry_scale > 1.0 || !std::isfinite(params_.align_carry_max_speed) ||
@@ -1274,13 +1275,21 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     align_in.yaw_err = std::remainder(target_heading - in.robot_global_theta, 2.0 * std::acos(-1.0));
     align_in.escape_alignment = shoot_escape_active_;
 
-    const AlignOutput align_out = vision_aligner_.compute(align_in);
+    AlignOutput align_out = vision_aligner_.compute(align_in);
 
     if (align_out.obstacle_blocked)
     {
         align_count_ = 0;
         stop_align_walk(out);
         return;
+    }
+    if (!align_out.obstacle_avoidance &&
+        std::abs(walk_limiter_.preview_yaw(align_out.vyaw, walk_elapsed_seconds(in))) >
+            params_.align_translation_yaw_limit)
+    {
+        align_out.vx = 0.0;
+        align_out.vy = 0.0;
+        walk_limiter_.stop_translation();
     }
     if (align_walk_stopped_ && !align_out.obstacle_avoidance)
     {
@@ -1513,19 +1522,24 @@ void TaskFsm::handle_receive(const FsmInput &in, FsmOutput &out, const PlayingCo
 }
 
 // 보행 출력 제한
+double TaskFsm::walk_elapsed_seconds(const FsmInput &in) const
+{
+    if (std::isfinite(in.now_seconds) && has_last_walk_update_)
+    {
+        const double elapsed = in.now_seconds - last_walk_update_seconds_;
+        if (std::isfinite(elapsed) && elapsed > 0.0)
+        {
+            return elapsed;
+        }
+    }
+    return 0.0;
+}
+
 void TaskFsm::limit_walk_command(FsmOutput &out, const FsmInput &in)
 {
-    double elapsed_seconds = 0.0;
+    const double elapsed_seconds = walk_elapsed_seconds(in);
     if (std::isfinite(in.now_seconds))
     {
-        if (has_last_walk_update_)
-        {
-            const double elapsed = in.now_seconds - last_walk_update_seconds_;
-            if (std::isfinite(elapsed) && elapsed > 0.0)
-            {
-                elapsed_seconds = elapsed;
-            }
-        }
         last_walk_update_seconds_ = in.now_seconds;
         has_last_walk_update_ = true;
     }

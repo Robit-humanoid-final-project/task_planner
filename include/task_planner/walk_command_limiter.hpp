@@ -16,7 +16,9 @@ class WalkCommandLimiter
     explicit WalkCommandLimiter(double max_translation_change_per_second = 10.0,
                                 double max_yaw_change_per_second = 4.0);
     void reset();
+    void stop_translation();
     LimitedWalkCommand limit(double vx, double vy, double vyaw, double elapsed_seconds);
+    double preview_yaw(double vyaw, double elapsed_seconds) const;
 
     double last_vx() const
     {
