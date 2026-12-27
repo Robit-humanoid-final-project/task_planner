@@ -416,7 +416,7 @@ FsmOutput TaskFsm::update(const FsmInput &in)
     }
 
     current_penalty_ = in.gc_penalty;
-    if (main_state_ == MainState::SET && current_penalty_ == 1)
+    if (main_state_ == MainState::SET && current_penalty_ != 0)
     {
         const int observed_pass_count = in.teammate_data_fresh ? in.teammate_pass_count : 0;
         const int latest_pass_count = std::max(pass_count_, observed_pass_count);
@@ -650,6 +650,11 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
 {
     const bool teammate_is_playing = !params_.single_robot_mode && in.teammate_data_fresh &&
                                      is_main_state(in.teammate_main_state, MainState::PLAYING);
+    if (!params_.single_robot_mode &&
+        (in.teammate_penalty_active || teammate_penalty_recovery_))
+    {
+        pass_count_ = 0;
+    }
     if (teammate_pass_reset_pending_ && in.teammate_data_fresh &&
         (in.teammate_pass_count == 0 || in.teammate_pass_count > teammate_pass_reset_count_))
     {
@@ -659,6 +664,7 @@ void TaskFsm::handle_playing(const FsmInput &in, FsmOutput &out)
     if (teammate_is_playing &&
         (is_teammate_passing(true, in.teammate_sub_state) ||
          is_play_sub_state(in.teammate_sub_state, PlaySubState::SUPPORT)) &&
+        !in.teammate_penalty_active && !teammate_penalty_recovery_ &&
         !teammate_pass_count_stale(in) && in.teammate_pass_count > pass_count_ &&
         play_sub_state_ != PlaySubState::PASS_KICK && play_sub_state_ != PlaySubState::PASS_WAIT)
     {
@@ -763,9 +769,11 @@ TaskFsm::PlayingContext TaskFsm::make_playing_context(const FsmInput &in, FsmOut
         !params_.single_robot_mode && in.robot_id == 2 && in.teammate_robot_id == coordination_leader_robot_id &&
         (context.teammate_penalty_recovery || (teammate_data_seen_ && !context.teammate_data_usable));
 
+    const bool teammate_pass_reset_active =
+        in.teammate_penalty_active || teammate_penalty_recovery_ || teammate_pass_count_stale(in);
     const int coordinated_pass_count =
-        std::max(pass_count_, context.teammate_data_usable && !teammate_pass_count_stale(in) ? in.teammate_pass_count
-                                                                                             : 0);
+        std::max(pass_count_, context.teammate_data_usable && !teammate_pass_reset_active ? in.teammate_pass_count
+                                                                                          : 0);
     const KickCoordinationInput kick_input = make_kick_coordination_input(
         in, params_, context.teammate_data_usable, context.teammate_is_playing, context.teammate_penalty_recovery,
         coordinated_pass_count, pass_alignment_active(static_cast<int>(play_sub_state_)));
