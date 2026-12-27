@@ -390,7 +390,6 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.ready_nav_theta_tolerance) || params_.ready_nav_theta_tolerance < 0.0f ||
         !std::isfinite(params_.receive_target_stable_distance) || params_.receive_target_stable_distance < 0.0 ||
         params_.receive_target_stable_frames < 1 || params_.align_walk_resume_frames < 1 ||
-        !std::isfinite(params_.align_translation_yaw_limit) || params_.align_translation_yaw_limit < 0.0 ||
         !std::isfinite(params_.align_carry_seconds) || params_.align_carry_seconds < 0.0 ||
         !std::isfinite(params_.align_carry_scale) || params_.align_carry_scale < 0.0 ||
         params_.align_carry_scale > 1.0 || !std::isfinite(params_.align_carry_max_speed) ||
@@ -1285,7 +1284,7 @@ void TaskFsm::handle_align(const FsmInput &in, FsmOutput &out, const PlayingCont
     }
     if (!align_out.obstacle_avoidance &&
         std::abs(walk_limiter_.preview_yaw(align_out.vyaw, walk_elapsed_seconds(in))) >
-            params_.align_translation_yaw_limit)
+            params_.vision_alignment.translation_yaw_limit)
     {
         align_out.vx = 0.0;
         align_out.vy = 0.0;

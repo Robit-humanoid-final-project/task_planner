@@ -213,6 +213,7 @@ VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
     if (!std::isfinite(params.align_exit_margin_x) || params.align_exit_margin_x < 0.0 ||
         !std::isfinite(params.align_exit_margin_y) || params.align_exit_margin_y < 0.0 ||
         !std::isfinite(params.align_exit_margin_yaw) || params.align_exit_margin_yaw < 0.0 ||
+        !std::isfinite(params.translation_yaw_limit) || params.translation_yaw_limit <= 0.0 ||
         params.align_exit_frames <= 0 || !std::isfinite(params.obstacle_clearance) || params.obstacle_clearance < 0.0 ||
         !std::isfinite(params.obstacle_avoid_distance) || params.obstacle_avoid_distance < params.obstacle_clearance ||
         !std::isfinite(params.obstacle_ball_clearance) || params.obstacle_ball_clearance < 0.0 ||
@@ -241,6 +242,7 @@ VisionAlignment::VisionAlignment(const VisionAlignmentParams &params)
     max_vy_ = params.max_vy;
     max_vyaw_ = params.max_vyaw;
     yaw_align_threshold_ = params.yaw_align_threshold;
+    translation_yaw_limit_ = params.translation_yaw_limit;
     yaw_center_x_ = params.yaw_center_x;
     yaw_center_y_ = params.yaw_center_y;
     yaw_center_tol_x_ = params.yaw_center_tol_x;
@@ -367,7 +369,8 @@ AlignOutput VisionAlignment::compute(const AlignInput &in)
         // clamp(v, min, max): min <= v <= max 범위 제한
         out.vx = apply_minimum_speed(std::clamp(raw_vx, -max_vx_, max_vx_), minimum_translation_speed_);
         out.vy = apply_minimum_speed(std::clamp(raw_vy, -max_vy_, max_vy_), minimum_translation_speed_);
-        out.vyaw = std::clamp(raw_vyaw, -max_vyaw_, max_vyaw_);
+        const double final_yaw_limit = std::min(max_vyaw_, translation_yaw_limit_);
+        out.vyaw = std::clamp(raw_vyaw, -final_yaw_limit, final_yaw_limit);
     }
 
     avoid_obstacles(in, out);

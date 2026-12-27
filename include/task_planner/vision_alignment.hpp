@@ -111,6 +111,7 @@ struct VisionAlignmentParams
     double max_vy{40.0};
     double max_vyaw{4.0};
     double yaw_align_threshold{0.12};
+    double translation_yaw_limit{1.0};
 
     double yaw_center_x{0.012};
     double yaw_center_y{0.0};
@@ -174,6 +175,7 @@ class VisionAlignment
     double max_vy_{40.0};
     double max_vyaw_{4.0};
     double yaw_align_threshold_{0.12};
+    double translation_yaw_limit_{1.0};
 
     double yaw_center_x_{0.012};
     double yaw_center_y_{0.0};

@@ -93,7 +93,6 @@ struct FsmParams
     int max_lost_frames = 15;
     int min_align_frames = 5;
     int align_walk_resume_frames = 4;
-    double align_translation_yaw_limit = 1.0;
     double align_carry_seconds = 0.4;
     double align_carry_scale = 0.5;
     double align_carry_max_speed = 10.0;

@@ -66,7 +66,6 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.max_lost_frames = declare_parameter<int>("max_lost_frames", 15);
     fsm_params.min_align_frames = declare_parameter<int>("min_align_frames", 5);
     fsm_params.align_walk_resume_frames = declare_parameter<int>("vision_align_walk_resume_frames", 4);
-    fsm_params.align_translation_yaw_limit = declare_parameter<double>("vision_align_translation_yaw_limit", 1.0);
     fsm_params.align_carry_seconds = declare_parameter<double>("vision_align_carry_seconds", 0.4);
     fsm_params.align_carry_scale = declare_parameter<double>("vision_align_carry_scale", 0.5);
     fsm_params.align_carry_max_speed = declare_parameter<double>("vision_align_carry_max_speed", 10.0);
@@ -117,6 +116,8 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.vision_alignment.max_vy = declare_parameter<double>("vision_max_vy", 40.0);
     fsm_params.vision_alignment.max_vyaw = declare_parameter<double>("vision_max_vyaw", 4.0);
     fsm_params.vision_alignment.yaw_align_threshold = declare_parameter<double>("vision_yaw_align_threshold", 0.18);
+    fsm_params.vision_alignment.translation_yaw_limit =
+        declare_parameter<double>("vision_align_translation_yaw_limit", 1.0);
     fsm_params.vision_alignment.yaw_center_x = declare_parameter<double>("vision_yaw_center_x", 0.14);
     fsm_params.vision_alignment.yaw_center_y = declare_parameter<double>("vision_yaw_center_y", 0.0);
     fsm_params.vision_alignment.yaw_center_tol_x = declare_parameter<double>("vision_yaw_center_tol_x", 0.04);
