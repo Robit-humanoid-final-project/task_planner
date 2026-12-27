@@ -7,23 +7,18 @@
     master2ik_topic_name: "master2ik"
     navCommand_topic_name: "nav_command"
     navFeedback_topic_name: "nav_feedback"
-
     visionCommand_topic_name: "vision_command"
     visionFeedback_topic_name: "vision_feedback"
     vision_observ_topic_name: "/vision_packages"
     worldModel_topic_name: "world_model"
-
     ik_kick_topic_name: "kick_flag"
     ik_kick_end_topic_name: "kick_flag_end"
     motion_kick_topic_name: "/motion_operator"
     motion_kick_topic_end_name: "/motion_end"
-
     set_yaw_zero_topic_name: "/imu/set_yaw_0"
     set_yaw_90_topic_name: "/imu/set_yaw_90"
     set_yaw_m90_topic_name: "/imu/set_yaw_m90"
-
     set_roll_pitch_topic_name: "/imu/set_pitch_roll"
-
     teamDataTx_topic_name: "/TeamData"
     teamDataRx_topic_name: "/Team2Data"
 
@@ -33,16 +28,19 @@
     opponent_goal_y: 0.0
     opponent_goal_width: 1.8 # m, 골대 폭 (실제 골라인은 x1과 x2의 중점)
     opponent_goal_margin: 0.10 # m, 골대 기둥과 공 반지름 여유
-    shoot_obstacle_clearance: 0.35 # m, 슛 경로의 장애물 회피 거리
-    shoot_heading_hysteresis: 0.05 # rad, 안전한 기존 슛 방향 유지
-    shoot_obstacle_near_ball_distance: 0.30 # m, 공 주변에서는 아래의 더 작은 경로 여유 사용
-    shoot_obstacle_near_ball_clearance: 0.15 # m, 공 바로 옆 장애물은 경로와 이 거리 이상이면 허용
-    shoot_escape_distance: 1.0 # m, 장애물로 슛이 막히면 공을 걷어낼 예상 거리 (필드 경계 검사에도 사용)
-    shoot_escape_field_margin: 0.35 # m, 걷어낸 공이 필드 경계에서 떨어질 최소 거리
-    shoot_escape_robot_standoff: 0.30 # m, 걷어내기 정렬 시 공 뒤 로봇 위치의 필드 경계 검사
-    shoot_escape_repeat_distance: 0.20 # m, 이전 탈출 킥 위치에서 공이 이 거리 이상 이동해야 다시 탈출 킥 허용
     field_length: 9.0
     field_width: 6.0
+
+    shoot_obstacle_clearance: 0.35 # m, 슛 경로의 장애물 회피 거리
+    shoot_heading_hysteresis: 0.05 # rad, 안전한 기존 슛 방향 유지
+
+    shoot_obstacle_near_ball_distance: 0.30 # m, 공 주변에서는 아래의 더 작은 경로 여유 사용
+    shoot_obstacle_near_ball_clearance: 0.15 # m, 공 바로 옆 장애물은 경로와 이 거리 이상이면 허용
+
+    shoot_escape_distance: 1.4 # m, 장애물로 슛이 막히면 공을 걷어낼 예상 거리
+    shoot_escape_field_margin: 0.30 # m, 걷어낸 공이 필드 경계에서 떨어질 최소 거리
+    shoot_escape_robot_standoff: 0.30 # m, 걷어내기 정렬 시 공 뒤 로봇 위치의 필드 경계 검사
+    shoot_escape_repeat_distance: 0.0 # m, 이전 탈출 킥 위치에서 공이 이 거리 이상 이동해야 다시 탈출 킥 허용
 
     nav_pos_tolerance: 0.15 # m, navigation 위치 허용 범위
     nav_theta_tolerance: 0.20 # rad, navigation theta 허용 범위
@@ -71,7 +69,7 @@
     pass_kick_distance: 2.2
     pass_receiver_distance: 0.75
     pass_receiver_lane_offset: 0.70 # 패스 경로에서 수직거리 offset 이상인 곳만 receiver 좌표 후보 허용
-    pass_receive_timeout: 10.0 # 킥 명령 이후 kicker 공 0.7m 이탈 또는 receiver 비전 탐지 확인 제한 (초)
+    pass_receive_timeout: 10.0 # sec, 킥 명령 이후 kicker 공 0.7m 이탈 또는 receiver 비전 탐지 확인 제한
     first_pass_goal_clearance: 1.4
     pass_obstacle_clearance: 0.35
     pass_approach_standoff: 0.30
@@ -115,6 +113,9 @@
     vision_align_exit_margin_yaw: 0.05 # rad
     vision_align_exit_frames: 4 # 이탈 허용 범위 밖의 연속 프레임 수
     vision_align_walk_resume_frames: 5 # ALIGN에서 정지(flag=0) 후 이탈 허용 범위 밖의 연속 프레임 수 (장애물/카메라 복구는 즉시)
+    vision_align_carry_seconds: 0.4 # sec
+    vision_align_carry_scale: 0.75 # *0 = 0
+    vision_align_carry_max_speed: 15.0 # ALIGN 진입 시 navi 명령값 최대 크기
 
     vision_kp_x: 40.0
     vision_kp_y: 40.0
@@ -133,9 +134,10 @@
 
     vision_minimum_translation_speed: 6.0 # vision 정렬 x, y 최솟값
     vision_camera_edge_recovery_speed: 20.0
+
     vision_obstacle_clearance: 0.18 # m, ALIGN 중 로봇 원점과 장애물 최소 거리 (가까운 측면 장애물은 정렬 유지)
     vision_obstacle_avoid_distance: 0.60 # m, 이동 방향에 장애물이 있을 때 회피 시작 거리
     vision_obstacle_ball_clearance: 0.18 # m, 공 앞쪽 킥 궤적을 검사할 추가 거리
     vision_obstacle_kick_half_width: 0.10 # m, 발 위치 기준 킥 궤적의 좌우 안전 폭
     vision_obstacle_kick_reach: 0.15 # m, 발이 앞으로 뻗는 거리
-    vision_obstacle_avoid_speed: 15.0 # 장애물 회피 보행 명령
+    vision_obstacle_avoid_speed: 15.0

@@ -383,7 +383,11 @@ TaskFsm::TaskFsm(const FsmParams &params)
         !std::isfinite(params_.ready_nav_pos_tolerance) || params_.ready_nav_pos_tolerance < 0.0f ||
         !std::isfinite(params_.ready_nav_theta_tolerance) || params_.ready_nav_theta_tolerance < 0.0f ||
         !std::isfinite(params_.receive_target_stable_distance) || params_.receive_target_stable_distance < 0.0 ||
-        params_.receive_target_stable_frames < 1 || params_.align_walk_resume_frames < 1)
+        params_.receive_target_stable_frames < 1 || params_.align_walk_resume_frames < 1 ||
+        !std::isfinite(params_.align_carry_seconds) || params_.align_carry_seconds < 0.0 ||
+        !std::isfinite(params_.align_carry_scale) || params_.align_carry_scale < 0.0 ||
+        params_.align_carry_scale > 1.0 || !std::isfinite(params_.align_carry_max_speed) ||
+        params_.align_carry_max_speed <= 0.0)
     {
         throw std::invalid_argument("invalid pass-planning parameters");
     }
@@ -540,6 +544,7 @@ void TaskFsm::change_main_state(MainState next_main, const FsmInput &in, FsmOutp
 
 void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, FsmOutput &out)
 {
+    const PlaySubState previous_sub = play_sub_state_;
     if (next_sub != PlaySubState::SEARCH && next_sub != PlaySubState::APPROACH)
     {
         shared_ball_search_active_ = false;
@@ -576,14 +581,18 @@ void TaskFsm::change_play_sub_state(PlaySubState next_sub, const FsmInput &in, F
         break;
     }
 
-    case PlaySubState::ALIGN:
+    case PlaySubState::ALIGN: {
         out.send_nav = true;
         out.nav.enable = false;
         vision_aligner_.reset();
-        stop_align_walk(out);
+        if (previous_sub != PlaySubState::APPROACH || !set_align_entry_walk(out, in))
+        {
+            stop_align_walk(out);
+        }
         out.send_vision_cmd = true;
         out.vision_mode = 2;
         break;
+    }
 
     case PlaySubState::PASS_KICK:
         stop_output(out);
@@ -1080,7 +1089,8 @@ void TaskFsm::handle_approach(const FsmInput &in, FsmOutput &out, const PlayingC
         change_play_sub_state(PlaySubState::SEARCH, in, out);
         return;
     }
-    if (context.valid_ball_for_tracking && (context.ball_dist <= params_.d_enter || in.nav_arrived))
+    if ((context.valid_ball_for_tracking && context.ball_dist <= params_.d_enter) ||
+        (context.valid_ball_for_navigation && in.nav_arrived))
     {
         change_play_sub_state(PlaySubState::ALIGN, in, out);
         return;
@@ -1301,6 +1311,27 @@ void TaskFsm::stop_align_walk(FsmOutput &out)
     align_walk_stopped_ = true;
     align_walk_resume_count_ = 0;
     set_walk_output(out, 0.0, 0.0, 0.0);
+}
+
+bool TaskFsm::set_align_entry_walk(FsmOutput &out, const FsmInput &in)
+{
+    const double age = in.now_seconds - in.navigation_walk_seconds;
+    if (!std::isfinite(age) || in.navigation_walk_seconds < 0.0 || age < 0.0 ||
+        age > params_.align_carry_seconds || params_.align_carry_seconds == 0.0 ||
+        params_.align_carry_scale == 0.0 || !std::isfinite(in.navigation_walk_x) ||
+        !std::isfinite(in.navigation_walk_y) || !std::isfinite(in.navigation_walk_yaw) ||
+        (in.navigation_walk_x == 0.0 && in.navigation_walk_y == 0.0 && in.navigation_walk_yaw == 0.0))
+    {
+        return false;
+    }
+    const double speed = std::hypot(in.navigation_walk_x, in.navigation_walk_y);
+    const double cap = speed > 0.0 && speed > params_.align_carry_max_speed ? params_.align_carry_max_speed / speed
+                                                                           : 1.0;
+    reset_align_walk();
+    set_walk_output(out, in.navigation_walk_x * cap * params_.align_carry_scale,
+                    in.navigation_walk_y * cap * params_.align_carry_scale,
+                    in.navigation_walk_yaw * params_.align_carry_scale, 1.0);
+    return true;
 }
 
 bool TaskFsm::update_kick_motion(const FsmInput &in, FsmOutput &out, bool is_shoot)

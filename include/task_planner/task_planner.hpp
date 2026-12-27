@@ -50,9 +50,12 @@ class TaskPlanner : public rclcpp::Node
     void control_data_callback(const controlData::SharedPtr msg);
 
     rclcpp::Publisher<M2Ik>::SharedPtr Master2Ik_pub;
+    rclcpp::Subscription<M2Ik>::SharedPtr Master2Ik_sub;
     std::string master2ik_topic_name;
     void publish_walk(double vx, double vy, double vyaw, double flag);
+    void navigation_walk_callback(const M2Ik::SharedPtr msg, const rclcpp::MessageInfo &message_info);
     double walk_zero_yaw_command_{0.0000}; // 0.0051
+    bool navigation_walk_active_{false};
 
     rclcpp::Publisher<navComm>::SharedPtr NavCommand_pub;
     std::string navCommand_topic_name;

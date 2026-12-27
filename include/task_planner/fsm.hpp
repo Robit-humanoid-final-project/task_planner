@@ -94,6 +94,9 @@ struct FsmParams
     int max_lost_frames = 15;
     int min_align_frames = 5;
     int align_walk_resume_frames = 4;
+    double align_carry_seconds = 0.4;
+    double align_carry_scale = 0.5;
+    double align_carry_max_speed = 10.0;
 
     double kick_delay_seconds = 2.0;
     double kick_end_timeout_seconds = 5.0;
@@ -130,6 +133,10 @@ struct FsmInput
     int gc_penalty = 0; // 0: NONE, 1: obstacle contact, 2: leaving field, 3: fallen
     bool nav_arrived = false;
     bool motion_done = false;
+    double navigation_walk_x = 0.0;
+    double navigation_walk_y = 0.0;
+    double navigation_walk_yaw = 0.0;
+    double navigation_walk_seconds = -1.0;
 
     bool is_vision_fresh = false;
     bool ball_detected = false;
@@ -290,6 +297,7 @@ class TaskFsm
     void limit_walk_command(FsmOutput &out, const FsmInput &in);
     void reset_align_walk();
     void stop_align_walk(FsmOutput &out);
+    bool set_align_entry_walk(FsmOutput &out, const FsmInput &in);
 
     FsmParams params_;
     KickCoordinator kick_coordinator_;

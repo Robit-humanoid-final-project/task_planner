@@ -1,6 +1,7 @@
 #include "task_planner/task_planner.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace task_planner
 {
@@ -65,6 +66,9 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
     fsm_params.max_lost_frames = declare_parameter<int>("max_lost_frames", 15);
     fsm_params.min_align_frames = declare_parameter<int>("min_align_frames", 5);
     fsm_params.align_walk_resume_frames = declare_parameter<int>("vision_align_walk_resume_frames", 4);
+    fsm_params.align_carry_seconds = declare_parameter<double>("vision_align_carry_seconds", 0.4);
+    fsm_params.align_carry_scale = declare_parameter<double>("vision_align_carry_scale", 0.5);
+    fsm_params.align_carry_max_speed = declare_parameter<double>("vision_align_carry_max_speed", 10.0);
     fsm_params.kick_delay_seconds = declare_parameter<double>("kick_delay_seconds", 2.0);
     fsm_params.kick_end_timeout_seconds = declare_parameter<double>("kick_end_timeout_seconds", 5.0);
     fsm_params.receive_target_stable_distance = declare_parameter<double>("receive_target_stable_distance", 0.25);
@@ -139,6 +143,11 @@ TaskPlanner::TaskPlanner() : Node("task_planner")
         gamecontroller2master_topic_name, 10,
         std::bind(&TaskPlanner::control_data_callback, this, std::placeholders::_1));
     Master2Ik_pub = this->create_publisher<M2Ik>(master2ik_topic_name, 10);
+    Master2Ik_sub = this->create_subscription<M2Ik>(
+        master2ik_topic_name, 10,
+        [this](const M2Ik::SharedPtr msg, const rclcpp::MessageInfo &message_info) {
+            navigation_walk_callback(msg, message_info);
+        });
     NavCommand_pub = this->create_publisher<navComm>(navCommand_topic_name, 10);
     NavFeedback_sub = this->create_subscription<navFeedback>(
         navFeedback_topic_name, 10, std::bind(&TaskPlanner::navigation_feedback_callback, this, std::placeholders::_1));
@@ -181,6 +190,25 @@ void TaskPlanner::control_data_callback(const controlData::SharedPtr msg)
 void TaskPlanner::navigation_feedback_callback(const navFeedback::SharedPtr msg)
 {
     input_.nav_arrived = msg->status == 2 ? 1 : 0;
+}
+void TaskPlanner::navigation_walk_callback(const M2Ik::SharedPtr msg, const rclcpp::MessageInfo &message_info)
+{
+    const auto &publisher = message_info.get_rmw_message_info().publisher_gid;
+    const auto &own_publisher = Master2Ik_pub->get_gid();
+    if (!navigation_walk_active_ || fsm_.main_state() != MainState::PLAYING ||
+        fsm_.play_sub_state() != PlaySubState::APPROACH ||
+        std::memcmp(publisher.data, own_publisher.data, sizeof(publisher.data)) == 0 ||
+        !std::isfinite(msg->x_length) || !std::isfinite(msg->y_length) || !std::isfinite(msg->yaw) ||
+        !std::isfinite(msg->flag) || msg->flag == 0.0 ||
+        (msg->x_length == 0.0 && msg->y_length == 0.0 && msg->yaw == 0.0))
+    {
+        return;
+    }
+    input_.navigation_walk_x = msg->x_length;
+    input_.navigation_walk_y = msg->y_length;
+    input_.navigation_walk_yaw = msg->yaw;
+    input_.navigation_walk_seconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 void TaskPlanner::vision_feedback_callback(const VSFeedback::SharedPtr msg)
 {
@@ -444,6 +472,16 @@ void TaskPlanner::publish_fsm_output(const FsmOutput &out)
     {
         RCLCPP_ERROR(this->get_logger(), "nav.active와 send_walk가 동시에 활성화됨");
         return;
+    }
+    if (out.send_nav)
+    {
+        const bool active = out.nav.enable && fsm_.main_state() == MainState::PLAYING &&
+                            fsm_.play_sub_state() == PlaySubState::APPROACH;
+        if (active && !navigation_walk_active_)
+        {
+            input_.navigation_walk_seconds = -1.0;
+        }
+        navigation_walk_active_ = active;
     }
     if (out.send_nav) // send_nav가 false일 경우 nav에서 보행 topic 발행 X
     {
