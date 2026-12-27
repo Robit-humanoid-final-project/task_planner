@@ -424,10 +424,16 @@ bool ball_far_from_kicker(double ball_x, double ball_y, double kicker_x, double 
 KickDecision KickCoordinator::decide(const KickCoordinationInput &in, double kick_distance)
 {
     KickDecision out;
-    const bool teammate_available = in.teammate_data_fresh && in.teammate_playing;
-    const bool local_ball_available = in.ball_detected;
     const bool teammate_ball_available =
-        in.teammate_data_fresh && in.teammate_ball_detected && !in.teammate_penalty_recovery;
+        in.teammate_data_fresh &&
+        in.teammate_ball_detected &&
+        std::isfinite(in.teammate_ball_x) &&
+        std::isfinite(in.teammate_ball_y) &&
+        !in.teammate_penalty_recovery;
+    const bool teammate_available =
+        in.teammate_data_fresh &&
+        (in.teammate_playing || teammate_ball_available);
+    const bool local_ball_available = in.ball_detected;
 
     const int previous_pass_count = last_pass_count_;
     update_locked_kicker(locked_kicker_id_, last_pass_count_, in);
